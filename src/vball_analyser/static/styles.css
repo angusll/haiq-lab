@@ -1563,6 +1563,12 @@ body {
   color: var(--text-muted);
 }
 
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .modal-body {
   display: flex;
   flex-direction: column;

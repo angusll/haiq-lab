@@ -151,6 +151,18 @@ function makeHarness() {
   const clearRangesBtn = makeFakeElement("button", { id: "clearRangesBtn" });
   const rangeChips = makeFakeElement("ul", { id: "rangeChips" });
   const rangeSummary = makeFakeElement("span", { id: "rangeSummary" });
+  const wholeDialog = makeFakeElement("dialog", { id: "analyseWholeDialog" });
+  wholeDialog.open = false;
+  wholeDialog.returnValue = "";
+  wholeDialog.showModalCalls = 0;
+  wholeDialog.showModal = () => { wholeDialog.open = true; wholeDialog.showModalCalls += 1; };
+  wholeDialog.close = (value) => {
+    if (value !== undefined) wholeDialog.returnValue = value;
+    wholeDialog.open = false;
+    wholeDialog.dispatch("close");
+  };
+  const wholeBody = makeFakeElement("p", { id: "analyseWholeBody" });
+  const byId = { analyseWholeDialog: wholeDialog, analyseWholeBody: wholeBody };
 
   const speed025 = makeFakeElement("button", { classes: ["speed-btn"], attrs: { "data-speed": "0.25", "aria-pressed": "false" } });
   const speed05 = makeFakeElement("button", { classes: ["speed-btn"], attrs: { "data-speed": "0.5", "aria-pressed": "false" } });
@@ -210,6 +222,7 @@ function makeHarness() {
     },
     setOpenDialog(d) { openDialog = d; },
     createElement(tag) { return makeFakeElement(tag); },
+    getElementById(id) { return byId[id] || null; },
   };
 
   const rafQueue = [];
@@ -269,6 +282,8 @@ function makeHarness() {
     clearRangesBtn,
     rangeChips,
     rangeSummary,
+    wholeDialog,
+    wholeBody,
     VBallMediaPlayer: windowFake.VBallMediaPlayer,
   };
 }
@@ -656,4 +671,37 @@ test("loadSession clears ranges for a new video, keeps them for the same one, an
   h.player.loadSession({ session_id: "other", metadata: { fps: 10, duration_s: 100 } });
   assert.deepEqual(plain(h.player.getRanges()), []);
   assert.deepEqual(plain(h.player.getAnalysedRanges()), []);
+});
+
+test("confirmWholeVideo skips the dialog when ranges exist or the video is short", async () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 20 }]);
+  assert.equal(await h.player.confirmWholeVideo(), true);
+  h.player.loadSession({ session_id: "short", metadata: { fps: 10, duration_s: 60 } });
+  assert.equal(await h.player.confirmWholeVideo(), true);
+  assert.equal(h.wholeDialog.showModalCalls, 0);
+});
+
+test("confirmWholeVideo opens the dialog for long videos and resolves by button", async () => {
+  const h = makeHarness();
+  h.player.loadSession({ session_id: "long", metadata: { fps: 10, duration_s: 600 } });
+
+  const confirmed = h.player.confirmWholeVideo();
+  assert.equal(h.wholeDialog.showModalCalls, 1);
+  assert.match(h.wholeBody.textContent, /10m 0s/);
+  h.wholeDialog.close("confirm");
+  assert.equal(await confirmed, true);
+
+  const cancelled = h.player.confirmWholeVideo();
+  h.wholeDialog.close("cancel");
+  assert.equal(await cancelled, false);
+
+  const escaped = h.player.confirmWholeVideo();
+  h.wholeDialog.close();
+  assert.equal(await escaped, false);
+
+  const backdrop = h.player.confirmWholeVideo();
+  h.wholeDialog.dispatch("click", { target: h.wholeDialog });
+  assert.equal(await backdrop, false);
 });

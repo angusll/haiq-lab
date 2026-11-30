@@ -54,6 +54,7 @@ const els = {
   calScaleBadge: document.getElementById("calScaleBadge"),
   reassignHitterBtn: document.getElementById("reassignHitterBtn"),
   rerunDetectionBtn: document.getElementById("rerunDetectionBtn"),
+  rerunDetectionLabel: document.getElementById("rerunDetectionLabel"),
   modeHint: document.getElementById("modeHint"),
   cancelModeBtn: document.getElementById("cancelModeBtn"),
   shortcutLegend: document.getElementById("shortcutLegend"),
@@ -1000,7 +1001,9 @@ function updateStatusPill(sess) {
   }
   if (sess.status === "ready") {
     els.statusBadge.classList.add("status-ready");
-    els.statusText.textContent = `Ready · ${sess.plays.length} play${sess.plays.length === 1 ? "" : "s"}`;
+    els.statusText.textContent = sess.analysed_ranges === null && sess.plays.length === 0
+      ? "Ready · mark ranges, then Analyse"
+      : `Ready · ${sess.plays.length} play${sess.plays.length === 1 ? "" : "s"}`;
     els.analysisProgress.classList.add("hidden");
     els.analysisProgress.value = 100;
   } else if (sess.status === "error") {
@@ -1468,8 +1471,18 @@ function setupEventListeners() {
     setInteractiveMode(false, !state.reassigningHitter);
   });
 
+  const updateAnalyseLabel = (ranges) => {
+    els.rerunDetectionLabel.textContent = ranges.length
+      ? `Analyse ${ranges.length} range${ranges.length === 1 ? "" : "s"}`
+      : "Analyse whole video";
+  };
+  mediaPlayer.onRangesChange(updateAnalyseLabel);
+  updateAnalyseLabel(mediaPlayer.getRanges());
+
   els.rerunDetectionBtn.addEventListener("click", async () => {
     if (!state.session) return;
+    const ranges = mediaPlayer.getRanges();
+    if (!(await mediaPlayer.confirmWholeVideo())) return;
     setInteractiveMode(false, false);
     els.rerunDetectionBtn.disabled = true;
     els.exportStatus.classList.remove("is-error");
@@ -1477,7 +1490,7 @@ function setupEventListeners() {
     try {
       const updated = await apiPostJson(
         `/api/sessions/${encodeURIComponent(state.session.session_id)}/rerun`,
-        {}
+        ranges.length ? { ranges } : {}
       );
       applySession(updated, false);
       refreshSessionsDropdown();

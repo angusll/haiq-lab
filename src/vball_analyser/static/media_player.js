@@ -2,6 +2,7 @@
 
 (function () {
   const MIN_RANGE_S = 1.0;
+  const WHOLE_VIDEO_CONFIRM_S = 120;
 
   function normalizeRanges(ranges, durationS, minLenS = MIN_RANGE_S) {
     const dur = Number(durationS) || 0;
@@ -529,6 +530,25 @@
 
     removeRange(idx) {
       this._commitRanges(this._ranges.filter((_r, i) => i !== idx));
+    }
+
+    confirmWholeVideo() {
+      const dlg = document.getElementById("analyseWholeDialog");
+      const dur = this.getDuration();
+      if (this._ranges.length || dur <= WHOLE_VIDEO_CONFIRM_S || !dlg) return Promise.resolve(true);
+      const body = document.getElementById("analyseWholeBody");
+      if (body) body.textContent = `No ranges marked. This scans all ${formatDuration(dur)} and can take several minutes.`;
+      if (!this._wholeDialogBound) {
+        this._wholeDialogBound = true;
+        dlg.addEventListener("click", (ev) => {
+          if (ev.target === dlg) dlg.close();
+        });
+      }
+      dlg.returnValue = "";
+      return new Promise((resolve) => {
+        dlg.addEventListener("close", () => resolve(dlg.returnValue === "confirm"), { once: true });
+        dlg.showModal();
+      });
     }
 
     onRangesChange(cb) {
