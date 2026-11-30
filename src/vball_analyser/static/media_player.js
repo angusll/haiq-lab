@@ -65,12 +65,22 @@
       this.clearRangesBtn = rootEl.querySelector("#clearRangesBtn");
       this.rangeChips = rootEl.querySelector("#rangeChips");
       this.rangeSummary = rootEl.querySelector("#rangeSummary");
+      this.timelineWrap = rootEl.querySelector(".timeline-wrap");
+      this.thumbEl = rootEl.querySelector("#timelineThumb");
+      this.thumbCanvas = rootEl.querySelector("#timelineThumbCanvas");
+      this.thumbTime = rootEl.querySelector("#timelineThumbTime");
+      this.thumbVideo = this.thumbEl
+        ? Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "metadata" })
+        : null;
+      this._thumbWant = null;
+      this._thumbBusy = false;
 
       this._ranges = [];
       this._analysedRanges = [];
       this._pendingIn = null;
       this._rangeListeners = [];
       this._bandEls = [];
+      this._pendingEl = null;
       this._drag = null;
 
       this._session = null;
@@ -110,6 +120,26 @@
       if (this.markInBtn) this.markInBtn.addEventListener("click", () => this.markIn());
       if (this.markOutBtn) this.markOutBtn.addEventListener("click", () => this.markOut());
       if (this.clearRangesBtn) this.clearRangesBtn.addEventListener("click", () => this.clearRanges());
+
+      if (this.timelineWrap && this.thumbEl) {
+        this.timelineWrap.addEventListener("pointermove", (ev) => {
+          const d = this._drag;
+          const r = d && this._ranges[d.idx];
+          this._showThumb(r ? (d.mode === "end" ? r.end_s : r.start_s) : this._timeAtClientX(ev.clientX));
+        });
+        this.timelineWrap.addEventListener("pointerleave", () => {
+          if (!this._drag) this._hideThumb();
+        });
+      }
+      if (this.thumbVideo) {
+        this.thumbVideo.addEventListener("seeked", () => {
+          this._drawThumb();
+          this._seekThumb();
+        });
+        this.thumbVideo.addEventListener("error", () => {
+          this._thumbBusy = false;
+        });
+      }
 
       if (this.seekSlider) {
         this.seekSlider.addEventListener("input", () => {
@@ -307,6 +337,14 @@
         if (resetTime) {
           this.video.currentTime = 0;
         }
+        if (this.thumbVideo) {
+          this._thumbBusy = false;
+          this._thumbWant = null;
+          this.thumbVideo.src = targetSrc;
+        }
+        if (this.thumbCanvas) {
+          this.thumbCanvas.height = Math.round((this.thumbCanvas.width * this._videoHeight) / this._videoWidth);
+        }
       } else if (resetTime && this.video) {
         this.video.currentTime = 0;
       }
@@ -345,6 +383,13 @@
         if (typeof this.video.load === "function") {
           this.video.load();
         }
+      }
+      this._hideThumb();
+      if (this.thumbVideo) {
+        this._thumbBusy = false;
+        this._thumbWant = null;
+        this.thumbVideo.removeAttribute("src");
+        if (typeof this.thumbVideo.load === "function") this.thumbVideo.load();
       }
       if (this.seekSlider) {
         this.seekSlider.value = "0";
@@ -591,6 +636,34 @@
       return Math.max(0, Math.min(1, ratio)) * this.getDuration();
     }
 
+    _showThumb(t) {
+      if (!this.thumbEl || !this.hasVideo()) return;
+      const dur = this.getDuration() || 1;
+      this.thumbEl.hidden = false;
+      this.thumbEl.style.setProperty("--x", String(Math.max(0, Math.min(1, t / dur))));
+      if (this.thumbTime) this.thumbTime.textContent = formatClock(t);
+      if (!this.thumbVideo) return;
+      this._thumbWant = t;
+      if (!this._thumbBusy) this._seekThumb();
+    }
+
+    _hideThumb() {
+      if (this.thumbEl) this.thumbEl.hidden = true;
+    }
+
+    _seekThumb() {
+      this._thumbBusy = this._thumbWant !== null;
+      if (!this._thumbBusy) return;
+      this.thumbVideo.currentTime = this._thumbWant;
+      this._thumbWant = null;
+    }
+
+    _drawThumb() {
+      if (!this.thumbCanvas) return;
+      const ctx = this.thumbCanvas.getContext("2d");
+      ctx.drawImage(this.thumbVideo, 0, 0, this.thumbCanvas.width, this.thumbCanvas.height);
+    }
+
     _applyDrag(t) {
       const d = this._drag;
       const r = this._ranges[d.idx];
@@ -662,6 +735,16 @@
           els[mode].setAttribute("aria-valuetext", formatClock(val));
         }
       });
+      this._positionPending();
+    }
+
+    _positionPending() {
+      if (!this._pendingEl || this._pendingIn === null) return;
+      const dur = this.getDuration() || 1;
+      const now = this.getCurrentTime();
+      const s = Math.min(this._pendingIn, now);
+      this._pendingEl.style.setProperty("--l", `${(s / dur) * 100}%`);
+      this._pendingEl.style.setProperty("--w", `${(Math.abs(now - this._pendingIn) / dur) * 100}%`);
     }
 
     _renderRanges() {
@@ -685,7 +768,17 @@
           this._bindDrag(band, i, "move");
           return els;
         });
-        this.rangeLayer.replaceChildren(...this._bandEls.map((e) => e.band));
+        this._pendingEl = null;
+        if (this._pendingIn !== null) {
+          this._pendingEl = document.createElement("div");
+          this._pendingEl.classList.add("range-band", "is-pending");
+          for (const mode of ["start", "end"]) {
+            const h = document.createElement("div");
+            h.classList.add("range-handle", `range-handle-${mode}`);
+            this._pendingEl.appendChild(h);
+          }
+        }
+        this.rangeLayer.replaceChildren(...this._bandEls.map((e) => e.band), ...(this._pendingEl ? [this._pendingEl] : []));
         this._positionBands();
       }
 
@@ -784,6 +877,7 @@
 
     requestRender() {
       this.renderTimeline();
+      this._positionPending();
 
       const hasVid = this.hasVideo();
       const timeS = hasVid ? this.getCurrentTime() : 0;

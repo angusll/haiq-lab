@@ -915,11 +915,22 @@ body {
   top: 0;
   bottom: 0;
   width: 12px;
-  background: rgb(250, 204, 21);
   border-radius: 3px;
   cursor: ew-resize;
   pointer-events: auto;
   touch-action: none;
+}
+
+.range-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-50%);
+  background: rgb(250, 204, 21);
+  border-radius: 2px;
 }
 
 .range-handle-start {
@@ -930,9 +941,54 @@ body {
   right: -6px;
 }
 
+.range-band.is-pending {
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.range-band.is-pending::before,
+.range-band.is-pending .range-handle {
+  pointer-events: none;
+}
+
 .range-handle:focus-visible {
   outline: 2px solid var(--text-1);
   outline-offset: 1px;
+}
+
+.timeline-thumb {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: clamp(84px, calc(7px + (100% - 14px) * var(--x, 0)), calc(100% - 84px));
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-0);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.timeline-thumb[hidden] {
+  display: none;
+}
+
+.timeline-thumb canvas {
+  display: block;
+  width: 160px;
+  height: auto;
+  border-radius: 4px;
+  background: #000;
+}
+
+.timeline-thumb span {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
 }
 
 .range-controls {

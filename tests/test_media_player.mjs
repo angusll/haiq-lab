@@ -91,6 +91,7 @@ function makeFakeElement(tag, { id = "", classes = [], attrs = {} } = {}) {
         moveTo() {},
         lineTo() {},
         arc() {},
+        drawImage: (...args) => { el.drawCalls = (el.drawCalls || 0) + 1; el.lastDraw = args; },
         save() {},
         restore() {},
         fillStyle: "",
@@ -163,6 +164,13 @@ function makeHarness() {
   };
   const wholeBody = makeFakeElement("p", { id: "analyseWholeBody" });
   const byId = { analyseWholeDialog: wholeDialog, analyseWholeBody: wholeBody };
+  const timelineWrap = makeFakeElement("div", { classes: ["timeline-wrap"] });
+  const thumb = makeFakeElement("div", { id: "timelineThumb" });
+  thumb.hidden = true;
+  const thumbCanvas = makeFakeElement("canvas", { id: "timelineThumbCanvas" });
+  thumbCanvas.width = 160;
+  thumbCanvas.height = 90;
+  const thumbTime = makeFakeElement("span", { id: "timelineThumbTime" });
 
   const speed025 = makeFakeElement("button", { classes: ["speed-btn"], attrs: { "data-speed": "0.25", "aria-pressed": "false" } });
   const speed05 = makeFakeElement("button", { classes: ["speed-btn"], attrs: { "data-speed": "0.5", "aria-pressed": "false" } });
@@ -193,6 +201,10 @@ function makeHarness() {
     "#clearRangesBtn": clearRangesBtn,
     "#rangeChips": rangeChips,
     "#rangeSummary": rangeSummary,
+    ".timeline-wrap": timelineWrap,
+    "#timelineThumb": thumb,
+    "#timelineThumbCanvas": thumbCanvas,
+    "#timelineThumbTime": thumbTime,
   };
 
   const root = makeFakeElement("div", { id: "mediaPlayerRoot", classes: ["media-player"] });
@@ -284,6 +296,11 @@ function makeHarness() {
     rangeSummary,
     wholeDialog,
     wholeBody,
+    timelineWrap,
+    thumb,
+    thumbCanvas,
+    thumbTime,
+    thumbVideo: player.thumbVideo,
     VBallMediaPlayer: windowFake.VBallMediaPlayer,
   };
 }
@@ -643,6 +660,68 @@ test("dragging a band body moves both ends within the video", () => {
   band2.dispatch("pointermove", ev({ clientX: 100 + 2000 }));
   band2.dispatch("pointerup", ev({ clientX: 100 + 2000 }));
   assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 80, end_s: 100 }]);
+});
+
+test("markIn shows a pending band that tracks the playhead until markOut", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.seekToTime(20);
+  h.player.markIn();
+  assert.equal(h.rangeLayer.children.length, 1);
+  const pending = h.rangeLayer.children[0];
+  assert.equal(pending.classList.contains("is-pending"), true);
+  assert.equal(pending.children.length, 2);
+  assert.equal(pending.style["--l"], "20%");
+  assert.equal(pending.style["--w"], "0%");
+
+  h.player.seekToTime(35);
+  assert.equal(pending.style["--w"], "15%");
+  h.player.seekToTime(10);
+  assert.equal(pending.style["--l"], "10%");
+  assert.equal(pending.style["--w"], "10%");
+
+  h.player.seekToTime(30);
+  h.player.markOut();
+  assert.equal(h.rangeLayer.children.length, 1);
+  assert.equal(h.rangeLayer.children[0].classList.contains("is-pending"), false);
+});
+
+test("timeline hover shows a thumbnail seeked to the latest hovered time", () => {
+  const h = makeHarness();
+  loadLong(h);
+  assert.equal(h.thumbVideo.src, h.video.src);
+
+  h.timelineWrap.dispatch("pointermove", ev({ clientX: 100 + 250 }));
+  assert.equal(h.thumb.hidden, false);
+  assert.equal(h.thumb.style["--x"], "0.25");
+  assert.equal(h.thumbVideo.currentTime, 25);
+
+  h.timelineWrap.dispatch("pointermove", ev({ clientX: 100 + 300 }));
+  h.timelineWrap.dispatch("pointermove", ev({ clientX: 100 + 400 }));
+  assert.equal(h.thumbVideo.currentTime, 25);
+
+  h.thumbVideo.dispatch("seeked");
+  assert.equal(h.thumbCanvas.drawCalls, 1);
+  assert.equal(h.thumbVideo.currentTime, 40);
+  h.thumbVideo.dispatch("seeked");
+  assert.equal(h.thumbCanvas.drawCalls, 2);
+
+  h.timelineWrap.dispatch("pointerleave", ev({}));
+  assert.equal(h.thumb.hidden, true);
+});
+
+test("dragging a range handle previews the dragged edge", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 50 }]);
+  const [, endHandle] = h.rangeLayer.children[0].children;
+  endHandle.dispatch("pointerdown", ev({ clientX: 100 + 500 }));
+  endHandle.dispatch("pointermove", ev({ clientX: 100 + 700 }));
+  h.timelineWrap.dispatch("pointermove", ev({ clientX: 100 + 700 }));
+  assert.equal(h.thumbVideo.currentTime, 70);
+  h.timelineWrap.dispatch("pointerleave", ev({}));
+  assert.equal(h.thumb.hidden, false);
+  endHandle.dispatch("pointerup", ev({ clientX: 100 + 700 }));
 });
 
 test("handle keyboard nudges by a frame or a second and exposes slider aria", () => {
