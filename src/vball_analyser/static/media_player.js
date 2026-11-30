@@ -565,6 +565,10 @@
       if (!this.hasVideo() || this._pendingIn === null) return;
       const t = this._snap(this.getCurrentTime());
       const r = { start_s: Math.min(this._pendingIn, t), end_s: Math.max(this._pendingIn, t) };
+      if (r.end_s - r.start_s < MIN_RANGE_S) {
+        r.end_s = Math.min(this.getDuration(), r.start_s + MIN_RANGE_S);
+        r.start_s = Math.max(0, r.end_s - MIN_RANGE_S);
+      }
       this._pendingIn = null;
       this._commitRanges([...this._ranges, r]);
     }
@@ -633,10 +637,14 @@
         const step = (ev.shiftKey ? 1 : 1 / this.getFps()) * (ev.code === "ArrowLeft" ? -1 : 1);
         const r = this._ranges[idx];
         this._drag = { idx, mode, anchorT: 0, orig: { ...r } };
-        this._applyDrag((mode === "start" ? r.start_s : r.end_s) + step);
+        const key = mode === "start" ? "start_s" : "end_s";
+        this._applyDrag(r[key] + step);
         this._drag = null;
+        const v = r[key];
         this._commitRanges(this._ranges);
-        const band = this._bandEls[Math.min(idx, this._bandEls.length - 1)];
+        let ni = this._ranges.findIndex((x) => x[key] === v);
+        if (ni < 0) ni = this._ranges.findIndex((x) => x.start_s <= v && v <= x.end_s);
+        const band = this._bandEls[ni];
         if (band) band[mode].focus();
       });
     }
@@ -755,13 +763,6 @@
       const duration = Math.max(0.001, this.getDuration() || 1);
       const layout = { cw, ch, pad, usableW, trackY, trackH, duration };
 
-      ctx.fillStyle = "rgba(52, 211, 153, 0.32)";
-      for (const r of this._analysedRanges) {
-        ctx.beginPath();
-        ctx.roundRect(pad + (r.start_s / duration) * usableW, trackY, Math.max(2, ((r.end_s - r.start_s) / duration) * usableW), trackH, 3);
-        ctx.fill();
-      }
-
       // Played fill
       const progressRatio = Math.max(0, Math.min(1, this.getCurrentTime() / duration));
       if (progressRatio > 0) {
@@ -769,6 +770,11 @@
         ctx.beginPath();
         ctx.roundRect(pad, trackY, Math.max(3, progressRatio * usableW), trackH, 3);
         ctx.fill();
+      }
+
+      ctx.fillStyle = "rgba(52, 211, 153, 0.9)";
+      for (const r of this._analysedRanges) {
+        ctx.fillRect(pad + (r.start_s / duration) * usableW, trackY + trackH + 1, Math.max(2, ((r.end_s - r.start_s) / duration) * usableW), 2);
       }
 
       if (this._adapter && typeof this._adapter.onRenderTimeline === "function") {

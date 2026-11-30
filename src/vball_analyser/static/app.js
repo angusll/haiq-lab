@@ -889,12 +889,17 @@ function renderPlaysList() {
     const empty = document.createElement("div");
     empty.className = "plays-empty";
     let msg = "Load a video to inspect detected plays.";
-    if (state.session && state.session.analysed_ranges === null) {
-      msg = "Not analysed yet. Mark ranges on the timeline, then press Analyse.";
-    } else if (state.session && state.session.status === "ready") {
-      msg = "No set-and-hit plays found.";
-    } else if (state.session) {
-      msg = "Scanning video for set-and-hit plays...";
+    if (state.session) {
+      const unanalysed = state.session.analysed_ranges === null;
+      if (state.session.status === "ready") {
+        msg = unanalysed
+          ? "No plays yet. Mark ranges on the timeline, then press Analyse."
+          : "No set-and-hit plays found.";
+      } else if (state.session.status === "queued" && unanalysed) {
+        msg = "Preparing video...";
+      } else {
+        msg = "Scanning video for set-and-hit plays...";
+      }
     }
     empty.textContent = msg;
     els.playsList.appendChild(empty);
@@ -1007,9 +1012,7 @@ function updateStatusPill(sess) {
   }
   if (sess.status === "ready") {
     els.statusBadge.classList.add("status-ready");
-    els.statusText.textContent = sess.analysed_ranges === null && sess.plays.length === 0
-      ? "Ready · mark ranges, then Analyse"
-      : `Ready · ${sess.plays.length} play${sess.plays.length === 1 ? "" : "s"}`;
+    els.statusText.textContent = `Ready · ${sess.plays.length} play${sess.plays.length === 1 ? "" : "s"}`;
     els.analysisProgress.classList.add("hidden");
     els.analysisProgress.value = 100;
   } else if (sess.status === "error") {

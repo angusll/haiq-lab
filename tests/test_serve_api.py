@@ -396,16 +396,33 @@ def _load_local(client: TestClient, hdr: dict, path: Path, skip: bool = True) ->
     return res.json()
 
 
-def test_long_local_video_skips_auto_analysis(tmp_path: Path) -> None:
+def _wait_video_ready(client: TestClient, session_id: str) -> dict:
+    deadline = time.monotonic() + 30.0
+    body = client.get(f"/api/sessions/{session_id}").json()
+    while body["status"] == "queued" and time.monotonic() < deadline:
+        time.sleep(0.1)
+        body = client.get(f"/api/sessions/{session_id}").json()
+    return body
+
+
+def test_long_local_video_skips_auto_analysis(tmp_path: Path, monkeypatch) -> None:
+    import vball_analyser.app as app_mod
+
+    calls: list[Path] = []
+    real_ensure = app_mod.ensure_web_playable_mp4
+    monkeypatch.setattr(app_mod, "ensure_web_playable_mp4", lambda src, sdir: calls.append(src) or real_ensure(src, sdir))
     client, cfg = _make_client(tmp_path, auto_analyse_max_sec=1.0)
     vid = cfg.allowed_local_dirs[0] / "long.mp4"
     make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
     with client:
         hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
         body = _load_local(client, hdr, vid, skip=False)
-        assert body["status"] == "ready"
+        assert body["status"] == "queued"
         assert body["analysed_ranges"] is None
-        assert body["plays"] == []
+        ready = _wait_video_ready(client, body["session_id"])
+        assert ready["status"] == "ready"
+        assert ready["analysed_ranges"] is None
+        assert ready["plays"] == []
 
         with vid.open("rb") as fh:
             up = client.post(
@@ -414,8 +431,36 @@ def test_long_local_video_skips_auto_analysis(tmp_path: Path) -> None:
                 headers=hdr,
             )
         assert up.status_code == 200
-        assert up.json()["status"] == "ready"
+        assert up.json()["status"] == "queued"
         assert up.json()["analysed_ranges"] is None
+        up_ready = _wait_video_ready(client, up.json()["session_id"])
+        assert up_ready["status"] == "ready"
+        assert up_ready["plays"] == []
+    assert len(calls) == 2
+
+
+class _FailingPredictor(SyntheticColorPredictor):
+    def detect_balls(self, frames, calibration):
+        raise RuntimeError("boom")
+
+
+def test_failed_analysis_clears_analysed_ranges(tmp_path: Path) -> None:
+    allowed_dir = tmp_path / "allowed"
+    allowed_dir.mkdir(parents=True)
+    cfg = AppConfig(data_dir=tmp_path / "data", secret_file=tmp_path / ".vball_secret", allowed_local_dirs=(allowed_dir,))
+    client = TestClient(create_app(config=cfg, predictor=_FailingPredictor()))
+    vid = allowed_dir / "fail.mp4"
+    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
+    with client:
+        hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
+        sid = _load_local(client, hdr, vid, skip=False)["session_id"]
+        deadline = time.monotonic() + 30.0
+        body = client.get(f"/api/sessions/{sid}").json()
+        while body["status"] not in {"ready", "error"} and time.monotonic() < deadline:
+            time.sleep(0.1)
+            body = client.get(f"/api/sessions/{sid}").json()
+        assert body["status"] == "error"
+        assert body["analysed_ranges"] is None
 
 
 def test_short_local_video_auto_analyses_full_range(tmp_path: Path) -> None:

@@ -62,7 +62,7 @@ function makeFakeElement(tag, { id = "", classes = [], attrs = {} } = {}) {
     style: { setProperty(k, v) { this[k] = v; } },
     setPointerCapture() {},
     releasePointerCapture() {},
-    focus() {},
+    focus() { this.focused = true; },
     replaceChildren(...kids) {
       for (const c of this.children) c.parentNode = null;
       this.children = [];
@@ -658,6 +658,32 @@ test("handle keyboard nudges by a frame or a second and exposes slider aria", ()
   [startHandle] = h.rangeLayer.children[0].children;
   startHandle.dispatch("keydown", ev({ code: "ArrowLeft", shiftKey: true }));
   assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 9.1, end_s: 50 }]);
+});
+
+test("handle keyboard merge keeps focus on the merged range", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 20 }, { start_s: 21, end_s: 30 }, { start_s: 40, end_s: 50 }]);
+  const [bStart] = h.rangeLayer.children[1].children;
+  bStart.dispatch("keydown", ev({ code: "ArrowLeft", shiftKey: true }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 30 }, { start_s: 40, end_s: 50 }]);
+  assert.equal(h.rangeLayer.children[0].children[0].focused, true);
+  assert.notEqual(h.rangeLayer.children[1].children[0].focused, true);
+});
+
+test("markOut stretches a sub-second range to the minimum length", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.seekToTime(10);
+  h.player.markIn();
+  h.player.seekToTime(10.3);
+  h.player.markOut();
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 11 }]);
+
+  h.player.seekToTime(99.8);
+  h.player.markIn();
+  h.player.markOut();
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 11 }, { start_s: 99, end_s: 100 }]);
 });
 
 test("loadSession clears ranges for a new video, keeps them for the same one, and reads analysed ranges", () => {

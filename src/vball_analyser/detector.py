@@ -848,8 +848,8 @@ def _scan_range(
         if len(cl) < 2 and len(clusters) > 1:
             continue
         t_center = cl[-1]
-        w_start = max(0.0, round(t_center - 3.5, 2))
-        w_end = min(metadata.duration_s, round(t_center + 1.5, 2))
+        w_start = max(start_s, round(t_center - 3.5, 2))
+        w_end = min(end_s, round(t_center + 1.5, 2))
         if w_end - w_start >= 1.2:
             if (
                 windows

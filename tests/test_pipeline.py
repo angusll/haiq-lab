@@ -379,6 +379,15 @@ def test_scan_candidate_plays_only_decodes_inside_ranges(long_clip: Path) -> Non
     assert all(2.0 - 0.1 <= ts <= 25.0 + 0.1 for ts in predictor.seen_ts)
 
 
+def test_scan_candidate_plays_windows_stay_inside_ranges(long_clip: Path) -> None:
+    meta = probe_video(long_clip)
+    ranges = [(0.0, 21.0), (21.5, 30.0)]
+    windows = scan_candidate_plays(long_clip, auto_detect_net_tape([]), _RecordingPredictor(), meta, ranges=ranges)
+    assert windows
+    for ws, we in windows:
+        assert any(rs <= ws < we <= re for rs, re in ranges)
+
+
 def test_scan_candidate_plays_short_range_returns_range(long_clip: Path) -> None:
     meta = probe_video(long_clip)
     predictor = _RecordingPredictor()

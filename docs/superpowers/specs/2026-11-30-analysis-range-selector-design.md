@@ -61,7 +61,7 @@ class AnalyseRequest(BaseModel):
 - Fine-analysis windows already decode by seeking (`_decode_container_frames` seeks to `start_s`), so no change there.
 
 ### Endpoints
-- `POST /api/sessions/upload` and `/api/sessions/local`: after `probe_video`, treat `meta.duration_s > config.auto_analyse_max_sec` as `skip_analysis=True` (status `ready`, `analysed_ranges=None`).
+- `POST /api/sessions/upload` and `/api/sessions/local`: after `probe_video`, when `meta.duration_s > config.auto_analyse_max_sec` (and `skip_analysis` was not requested), return `status="queued"`, `analysed_ranges=None` and run only the web-MP4 transcode in a background task, which flips the session to `ready`. Transcoding a long video inline would block the request for minutes. `_run_session_analysis` clears `analysed_ranges` if analysis fails.
 - `POST /api/sessions/{id}/rerun`: accepts optional `AnalyseRequest` body. Normalise, store `analysed_ranges`, schedule `_run_session_analysis(session_id, path, ranges)`. Existing behaviour (no body) = full video.
 - `POST /api/serve-sessions/{id}/auto-detect`: normalise `body.ranges` against the linked video's duration, pass to `_run_serve_auto_detect`.
 
@@ -96,13 +96,13 @@ class AnalyseRequest(BaseModel):
   - Drag handles (pointer events, snap to frame via `getFps()`); dragging a band's body moves it.
   - Each handle is `role="slider"` with `aria-valuemin/max/now`, focusable, `←/→` nudge 1 frame, `Shift+←/→` 1 s.
   - Range chip list under the transport (`00:12:30 – 00:18:05 ×`), plus summary "3 ranges · 7m 20s of 1h 32m".
-- Analysed ranges (`session.analysed_ranges`) drawn as a muted shade on the timeline canvas so the user sees what has been covered.
+- Analysed ranges (`session.analysed_ranges`) drawn as a thin strip under the timeline track (on top of the played fill) so the user sees what has been covered.
 - No `innerHTML`; DOM APIs only (CSP).
 
 ### Studio tab (`app.js`)
 - `Analyse` button next to rerun: posts `{ranges: player.getRanges()}` to `/rerun`. Label reads "Analyse whole video" with no ranges, "Analyse N range(s)" otherwise.
 - Whole-video guard: with no ranges on a video longer than 120 s, open `#analyseWholeDialog` (native `<dialog>`, existing `.modal-dialog` / `.modal-card` styles) before posting. Browser `confirm()` is not used: the frontend hygiene test bans it.
-- On session load with `status === "ready" && analysed_ranges === null`: show a prompt "Long video — mark the parts to analyse, then press Analyse".
+- On session load with `status === "ready" && analysed_ranges === null`: the empty plays list reads "No plays yet. Mark ranges on the timeline, then press Analyse."
 
 ### Serve tab (`serve_tab.js`)
 - Auto-detect call at `serve_tab.js:1581` adds `ranges: player.getRanges()` to its body.
@@ -112,7 +112,7 @@ class AnalyseRequest(BaseModel):
 - `tests/test_video_io.py`: `normalize_ranges` — None → full, clamp, drop short, merge overlap, all-invalid → `[]`.
 - `tests/test_pipeline.py`: `scan_candidate_plays` with `SyntheticColorPredictor` + two ranges → every frame passed to `scan_coarse` has a timestamp inside a range; short range returns itself as window.
 - `tests/test_serve_detector.py`: `_extract_candidate_windows` with ranges only triggers within ranges.
-- `tests/test_api_security.py` / `test_serve_api.py`: `/rerun` with invalid ranges → 400; >20 ranges → 422; long upload → `status == "ready"`, `analysed_ranges is None`, no task scheduled.
+- `tests/test_api_security.py` / `test_serve_api.py`: `/rerun` with invalid ranges → 400; >20 ranges → 422; long upload → `status == "queued"` then `ready`, `analysed_ranges is None`, no plays.
 - `tests/test_media_player.mjs`: range add / merge / handle clamp logic.
 
 ## Risks

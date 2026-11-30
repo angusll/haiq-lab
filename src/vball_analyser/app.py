@@ -328,6 +328,7 @@ def create_app(
                 err_sess = store.load_session(session_id)
                 err_sess.status = "error"
                 err_sess.error_message = "Video analysis failed. Check server logs for details."
+                err_sess.analysed_ranges = None
                 store.save_session(err_sess)
             except Exception:
                 pass
@@ -336,6 +337,32 @@ def create_app(
         session_id: str, source_path: Path, ranges: list[tuple[float, float]] | None = None
     ) -> None:
         task = asyncio.create_task(_run_session_analysis(session_id, source_path, ranges))
+        active_tasks.add(task)
+        task.add_done_callback(active_tasks.discard)
+
+    async def _run_web_prepare(session_id: str, source_path: Path) -> None:
+        try:
+            web_mp4 = await asyncio.to_thread(ensure_web_playable_mp4, source_path, store.session_dir(session_id))
+            session = store.load_session(session_id)
+            if web_mp4 != source_path:
+                session.metadata = await asyncio.to_thread(probe_video, web_mp4)
+            session.status = "ready"
+            session.progress_pct = 100.0
+            store.save_session(session)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Video preparation failed for session %s", session_id)
+            try:
+                err_sess = store.load_session(session_id)
+                err_sess.status = "error"
+                err_sess.error_message = "Video preparation failed. Check server logs for details."
+                store.save_session(err_sess)
+            except Exception:
+                pass
+
+    def _schedule_web_prepare(session_id: str, source_path: Path) -> None:
+        task = asyncio.create_task(_run_web_prepare(session_id, source_path))
         active_tasks.add(task)
         task.add_done_callback(active_tasks.discard)
 
@@ -425,7 +452,7 @@ def create_app(
             shutil.rmtree(sdir, ignore_errors=True)
             raise HTTPException(status_code=400, detail="Unable to decode uploaded video.") from exc
 
-        skip_analysis = skip_analysis or meta.duration_s > config.auto_analyse_max_sec
+        auto_skip = not skip_analysis and meta.duration_s > config.auto_analyse_max_sec
         initial_cal = auto_detect_net_tape([])
         initial_cal.net_height_m = net_height_m
         if skip_analysis:
@@ -441,10 +468,12 @@ def create_app(
             metadata=meta,
             calibration=initial_cal,
             plays=[],
-            analysed_ranges=None if skip_analysis else [(0.0, meta.duration_s)],
+            analysed_ranges=None if skip_analysis or auto_skip else [(0.0, meta.duration_s)],
         )
         store.save_session(session)
-        if not skip_analysis:
+        if auto_skip:
+            _schedule_web_prepare(session_id, dest_path)
+        elif not skip_analysis:
             _schedule_analysis(session_id, dest_path)
         return JSONResponse(session.model_dump())
 
@@ -470,10 +499,10 @@ def create_app(
         sdir = store.create_session_dir(session_id)
         (sdir / "video_path.txt").write_text(str(resolved), encoding="utf-8")
 
-        skip_analysis = body.skip_analysis or meta.duration_s > config.auto_analyse_max_sec
+        auto_skip = not body.skip_analysis and meta.duration_s > config.auto_analyse_max_sec
         initial_cal = auto_detect_net_tape([])
         initial_cal.net_height_m = body.net_height_m
-        if skip_analysis:
+        if body.skip_analysis:
             web_mp4 = await asyncio.to_thread(ensure_web_playable_mp4, resolved, sdir)
             if web_mp4 != resolved:
                 meta = await asyncio.to_thread(probe_video, web_mp4)
@@ -481,15 +510,17 @@ def create_app(
             session_id=session_id,
             filename=resolved.name,
             created_at=datetime.now(timezone.utc).isoformat(),
-            status="ready" if skip_analysis else "queued",
-            progress_pct=100.0 if skip_analysis else 0.0,
+            status="ready" if body.skip_analysis else "queued",
+            progress_pct=100.0 if body.skip_analysis else 0.0,
             metadata=meta,
             calibration=initial_cal,
             plays=[],
-            analysed_ranges=None if skip_analysis else [(0.0, meta.duration_s)],
+            analysed_ranges=None if body.skip_analysis or auto_skip else [(0.0, meta.duration_s)],
         )
         store.save_session(session)
-        if not skip_analysis:
+        if auto_skip:
+            _schedule_web_prepare(session_id, resolved)
+        elif not body.skip_analysis:
             _schedule_analysis(session_id, resolved)
         return JSONResponse(session.model_dump())
 

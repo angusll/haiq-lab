@@ -153,7 +153,7 @@ async def _run_serve_auto_detect(serve_session_id, server_name, ranges=None)
 ```
 
 - [ ] **Step 1: Failing tests.**
-  - `test_serve_api.py::test_long_local_video_skips_auto_analysis`: `AppConfig(..., auto_analyse_max_sec=1.0)`, 1.5 s clip, `skip_analysis=False` → `status == "ready"`, `analysed_ranges is None`, `plays == []`.
+  - `test_serve_api.py::test_long_local_video_skips_auto_analysis`: `AppConfig(..., auto_analyse_max_sec=1.0)`, 1.5 s clip, `skip_analysis=False` → `status == "queued"`, then polls to `ready` with `analysed_ranges is None`, `plays == []`.
   - Same for `/api/sessions/upload` in `test_api_security.py` (reuse its multipart upload helper).
   - `/rerun` with `{"ranges": [{"start_s": 50, "end_s": 60}]}` on a 1.5 s video → 400 `"No valid ranges"`.
   - `/rerun` with 21 ranges → 422.
@@ -181,8 +181,8 @@ async def _run_serve_auto_detect(serve_session_id, server_name, ranges=None)
 
 **Interfaces (`window.VBallMediaPlayer`):**
 - `normalizeRanges(ranges, durationS, minLenS = 1.0)` → `[{start_s, end_s}]` (mirror of Python; `[]` for empty input, unlike Python, since "no selection" is meaningful in UI).
-- `MediaPlayer` additions: `getRanges()`, `setRanges(list)`, `markIn()`, `markOut()`, `clearRanges()`, `removeRange(i)`, `onRangesChange(cb)`, `setAnalysedRanges(list)`.
-- `loadSession` with a **different** `session_id` clears ranges; same id keeps them. `setAnalysedRanges(videoSession.analysed_ranges)` called from `loadSession`.
+- `MediaPlayer` additions: `getRanges()`, `setRanges(list)`, `markIn()`, `markOut()`, `clearRanges()`, `removeRange(i)`, `onRangesChange(cb)`, `getAnalysedRanges()`.
+- `loadSession` with a **different** `session_id` clears ranges; same id keeps them. `loadSession` reads `videoSession.analysed_ranges` into `_analysedRanges` directly.
 
 **Markup (added after `#seekSlider` inside `.timeline-wrap`, plus a row under transport):**
 ```html
@@ -211,7 +211,7 @@ async def _run_serve_auto_detect(serve_session_id, server_name, ranges=None)
   - `_renderRanges()`: rebuild `#rangeLayer` children with `document.createElement`; each band `div.range-band` positioned via `el.style.setProperty("--l", pct)` / `("--w", pct)` (CSS uses `left: var(--l); width: var(--w)`); two `div.range-handle` with `role="slider"`, `tabindex="0"`, `aria-label="Range N start|end"`, `aria-valuemin/max/now`, `aria-valuetext` as `mm:ss`. Chips: `li` with `textContent` + remove `button` (`aria-label="Remove range N"`). Summary: `"N ranges · 7m 20s of 1h 32m"`.
   - Pointer drag uses `setPointerCapture`, converts `clientX` via `rangeLayer.getBoundingClientRect()`, snaps with `Math.round(t * fps) / fps`. Dragging band body moves both ends, clamped to `[0, duration]`.
   - The layer is `pointer-events: none`; bands/handles `pointer-events: auto` so seek slider stays usable between bands.
-  - `renderTimeline()` draws `_analysedRanges` as a muted fill on the canvas before calling `adapter.onRenderTimeline`.
+  - `renderTimeline()` draws `_analysedRanges` as a thin strip under the track, after the played fill, before calling `adapter.onRenderTimeline`.
   - Keydown: add `KeyI` / `KeyO` into the existing global handler after the form-field guard.
 - [ ] **Step 4:** tests PASS; `node --check` on all static JS passes. Commit `feat: add range selector to shared media player`.
 
@@ -222,7 +222,7 @@ async def _run_serve_auto_detect(serve_session_id, server_name, ranges=None)
 **Files:**
 - Modify: `src/vball_analyser/static/app.js:1474-1490` (rerun → Analyse), session-apply code that sets status text
 - Modify: `src/vball_analyser/static/serve_tab.js:1575-1590` (auto-detect body)
-- Modify: `src/vball_analyser/static/index.html` (rename rerun button label, add `#rangeHint`, add `#analyseWholeDialog` next to `#loadDialog`)
+- Modify: `src/vball_analyser/static/index.html` (rename rerun button label, add `#analyseWholeDialog` next to `#loadDialog`)
 - Modify: `src/vball_analyser/static/media_player.js` (`confirmWholeVideo()`)
 - Modify: `src/vball_analyser/static/styles.css` (`.modal-actions` row if not already present)
 - Test: `tests/test_media_player_frontend.py`, manual check via `/run`
@@ -240,7 +240,7 @@ async def _run_serve_auto_detect(serve_session_id, server_name, ranges=None)
   - Studio rerun body: `{ ranges: player.getRanges() }` (empty list → send `{}` so the server analyses the full video).
   - Button label tracks selection via `onRangesChange`: `"Analyse whole video"` when no ranges, `"Analyse N range(s)"` otherwise.
   - Before both POSTs (Studio rerun, Serve auto-detect): `if (!(await player.confirmWholeVideo())) return;`
-  - When `session.status === "ready" && session.analysed_ranges === null`, show `#rangeHint` ("Long video: mark the parts to analyse with Mark In / Mark Out, then press Analyse.") and enable the Analyse button; hide it otherwise.
+  - When `session.status === "ready" && session.analysed_ranges === null`, the empty plays list reads "No plays yet. Mark ranges on the timeline, then press Analyse." (no separate `#rangeHint` element); while a long video is still being prepared (`queued`, no ranges) it reads "Preparing video...". The Analyse button is enabled whenever the session is not busy.
   - Serve auto-detect body: `{ server_name: srv, ...(ranges.length ? { ranges } : {}) }`.
 - [ ] **Step 4:** tests PASS. Commit `feat: send selected ranges from studio and serve tabs`.
 
