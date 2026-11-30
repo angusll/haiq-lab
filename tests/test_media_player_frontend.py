@@ -29,6 +29,8 @@ def test_single_video_element_and_media_player_slots(tmp_path: Path) -> None:
         assert 'id="studioPlayerSlot"' in html
         assert 'id="servePlayerSlot"' in html
         assert 'id="mediaPlayerRoot"' in html
+        for range_id in ("rangeLayer", "markInBtn", "markOutBtn", "clearRangesBtn", "rangeChips", "rangeSummary"):
+            assert f'id="{range_id}"' in html
         assert "/static/media_player.js" in html
 
         # media_player.js must load before app.js and serve_tab.js

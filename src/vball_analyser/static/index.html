@@ -178,6 +178,7 @@
             <div class="timeline-wrap">
               <canvas id="timelineCanvas" class="timeline-canvas" aria-hidden="true"></canvas>
               <input id="seekSlider" class="seek-slider" type="range" min="0" max="1" step="0.001" value="0" aria-label="Video timeline">
+              <div id="rangeLayer" class="range-layer"></div>
             </div>
 
             <div class="transport-meta">
@@ -188,6 +189,14 @@
               </div>
               <span id="timeReadout" class="time-readout">0.00s &middot; f0</span>
             </div>
+          </div>
+
+          <div class="range-controls" role="group" aria-label="Analysis ranges">
+            <button id="markInBtn" class="btn btn-small" type="button" title="Mark range start at playhead (I)" aria-pressed="false">Mark In</button>
+            <button id="markOutBtn" class="btn btn-small" type="button" title="Mark range end at playhead (O)">Mark Out</button>
+            <button id="clearRangesBtn" class="btn btn-small btn-ghost" type="button">Clear</button>
+            <span id="rangeSummary" class="range-summary" aria-live="polite">No ranges · whole video</span>
+            <ul id="rangeChips" class="range-chips" aria-label="Selected ranges"></ul>
           </div>
         </div>
       </div>

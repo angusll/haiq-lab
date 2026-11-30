@@ -879,6 +879,119 @@ body {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
+.range-layer {
+  position: absolute;
+  inset: 0 7px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.range-band {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: var(--l, 0%);
+  width: var(--w, 0%);
+  background: rgba(250, 204, 21, 0.16);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.range-band::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 6px;
+  right: 6px;
+  height: 6px;
+  background: rgba(250, 204, 21, 0.55);
+  border-radius: 3px;
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.range-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  background: rgb(250, 204, 21);
+  border-radius: 3px;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.range-handle-start {
+  left: -6px;
+}
+
+.range-handle-end {
+  right: -6px;
+}
+
+.range-handle:focus-visible {
+  outline: 2px solid var(--text-1);
+  outline-offset: 1px;
+}
+
+.range-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0.35rem 0.1rem 0;
+}
+
+.range-controls .btn.is-pending {
+  border-color: rgb(250, 204, 21);
+  color: rgb(250, 204, 21);
+}
+
+.range-summary {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+
+.range-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.range-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.15rem 0.1rem 0.45rem;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+  color: var(--text-1);
+}
+
+.range-chip button {
+  min-width: 24px;
+  min-height: 24px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.range-chip button:hover {
+  color: var(--text-1);
+  background: var(--bg-2);
+}
+
 .speed-group {
   display: inline-flex;
   align-items: center;
@@ -2216,6 +2329,18 @@ body {
 
   .time-readout {
     min-width: 0;
+  }
+
+  .range-handle {
+    width: 18px;
+  }
+
+  .range-handle-start {
+    left: -9px;
+  }
+
+  .range-handle-end {
+    right: -9px;
   }
 
   .keyframes-strip {

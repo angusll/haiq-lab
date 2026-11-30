@@ -1,6 +1,42 @@
 "use strict";
 
 (function () {
+  const MIN_RANGE_S = 1.0;
+
+  function normalizeRanges(ranges, durationS, minLenS = MIN_RANGE_S) {
+    const dur = Number(durationS) || 0;
+    const clamped = (ranges || [])
+      .map((r) => ({ start_s: Math.max(0, Number(r.start_s) || 0), end_s: Math.min(dur, Number(r.end_s) || 0) }))
+      .sort((a, b) => a.start_s - b.start_s || a.end_s - b.end_s);
+    const merged = [];
+    for (const r of clamped) {
+      if (r.end_s - r.start_s < minLenS) continue;
+      const last = merged[merged.length - 1];
+      if (last && r.start_s <= last.end_s) last.end_s = Math.max(last.end_s, r.end_s);
+      else merged.push({ ...r });
+    }
+    return merged;
+  }
+
+  function formatClock(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const ss = String(s).padStart(2, "0");
+    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
+
   class MediaPlayer {
     constructor(rootEl) {
       if (!rootEl) {
@@ -22,6 +58,19 @@
       this.seekSlider = rootEl.querySelector("#seekSlider");
       this.timeReadout = rootEl.querySelector("#timeReadout");
       this.speedBtns = Array.from(rootEl.querySelectorAll(".speed-btn"));
+      this.rangeLayer = rootEl.querySelector("#rangeLayer");
+      this.markInBtn = rootEl.querySelector("#markInBtn");
+      this.markOutBtn = rootEl.querySelector("#markOutBtn");
+      this.clearRangesBtn = rootEl.querySelector("#clearRangesBtn");
+      this.rangeChips = rootEl.querySelector("#rangeChips");
+      this.rangeSummary = rootEl.querySelector("#rangeSummary");
+
+      this._ranges = [];
+      this._analysedRanges = [];
+      this._pendingIn = null;
+      this._rangeListeners = [];
+      this._bandEls = [];
+      this._drag = null;
 
       this._session = null;
       this._sessionId = null;
@@ -56,6 +105,10 @@
       if (this.stepFwd5Btn) {
         this.stepFwd5Btn.addEventListener("click", () => this.stepFrames(5));
       }
+
+      if (this.markInBtn) this.markInBtn.addEventListener("click", () => this.markIn());
+      if (this.markOutBtn) this.markOutBtn.addEventListener("click", () => this.markOut());
+      if (this.clearRangesBtn) this.clearRangesBtn.addEventListener("click", () => this.clearRanges());
 
       if (this.seekSlider) {
         this.seekSlider.addEventListener("input", () => {
@@ -185,6 +238,12 @@
         } else if (ev.code === "ArrowRight") {
           ev.preventDefault();
           this.stepFrames(1);
+        } else if (ev.code === "KeyI") {
+          ev.preventDefault();
+          this.markIn();
+        } else if (ev.code === "KeyO") {
+          ev.preventDefault();
+          this.markOut();
         }
       });
     }
@@ -224,7 +283,10 @@
         this._duration = 0;
         this._videoWidth = 1280;
         this._videoHeight = 720;
+        this._ranges = [];
+        this._pendingIn = null;
       }
+      this._analysedRanges = (videoSession.analysed_ranges || []).map(([a, b]) => ({ start_s: a, end_s: b }));
 
       this._session = videoSession;
       this._sessionId = nextId;
@@ -256,12 +318,17 @@
       this._updateEmptyStateVisibility();
       this._syncControlsDisabled();
       this._updatePlayPauseLabel();
+      this._renderRanges();
       this.requestRender();
       return changed;
     }
 
     clear() {
       this._renderLoopToken += 1;
+      this._ranges = [];
+      this._analysedRanges = [];
+      this._pendingIn = null;
+      this._renderRanges();
       this._session = null;
       this._sessionId = null;
       this._fps = 30;
@@ -438,6 +505,197 @@
       if (this.stepFwd1Btn) this.stepFwd1Btn.disabled = disabled;
       if (this.stepFwd5Btn) this.stepFwd5Btn.disabled = disabled;
       if (this.seekSlider) this.seekSlider.disabled = disabled;
+      if (this.markInBtn) this.markInBtn.disabled = disabled;
+      if (this.markOutBtn) this.markOutBtn.disabled = disabled;
+      if (this.clearRangesBtn) this.clearRangesBtn.disabled = disabled;
+    }
+
+    getRanges() {
+      return this._ranges.map((r) => ({ ...r }));
+    }
+
+    getAnalysedRanges() {
+      return this._analysedRanges.map((r) => ({ ...r }));
+    }
+
+    setRanges(ranges) {
+      this._commitRanges(ranges);
+    }
+
+    clearRanges() {
+      this._pendingIn = null;
+      this._commitRanges([]);
+    }
+
+    removeRange(idx) {
+      this._commitRanges(this._ranges.filter((_r, i) => i !== idx));
+    }
+
+    onRangesChange(cb) {
+      if (typeof cb === "function") this._rangeListeners.push(cb);
+    }
+
+    markIn() {
+      if (!this.hasVideo()) return;
+      this._pendingIn = this._snap(this.getCurrentTime());
+      this._renderRanges();
+    }
+
+    markOut() {
+      if (!this.hasVideo() || this._pendingIn === null) return;
+      const t = this._snap(this.getCurrentTime());
+      const r = { start_s: Math.min(this._pendingIn, t), end_s: Math.max(this._pendingIn, t) };
+      this._pendingIn = null;
+      this._commitRanges([...this._ranges, r]);
+    }
+
+    _snap(t) {
+      const fps = this.getFps();
+      return Math.round(t * fps) / fps;
+    }
+
+    _commitRanges(ranges) {
+      this._ranges = normalizeRanges(ranges, this.getDuration());
+      this._renderRanges();
+      for (const cb of this._rangeListeners) cb(this.getRanges());
+      this.requestRender();
+    }
+
+    _timeAtClientX(clientX) {
+      const rect = this.rangeLayer.getBoundingClientRect();
+      const ratio = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
+      return Math.max(0, Math.min(1, ratio)) * this.getDuration();
+    }
+
+    _applyDrag(t) {
+      const d = this._drag;
+      const r = this._ranges[d.idx];
+      const dur = this.getDuration();
+      if (d.mode === "start") {
+        r.start_s = this._snap(Math.max(0, Math.min(r.end_s - MIN_RANGE_S, t)));
+      } else if (d.mode === "end") {
+        r.end_s = this._snap(Math.min(dur, Math.max(r.start_s + MIN_RANGE_S, t)));
+      } else {
+        const len = d.orig.end_s - d.orig.start_s;
+        const start = Math.max(0, Math.min(dur - len, d.orig.start_s + (t - d.anchorT)));
+        r.start_s = this._snap(start);
+        r.end_s = this._snap(start + len);
+      }
+    }
+
+    _bindDrag(el, idx, mode) {
+      el.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof el.setPointerCapture === "function") el.setPointerCapture(ev.pointerId);
+        const r = this._ranges[idx];
+        this._drag = { idx, mode, anchorT: this._timeAtClientX(ev.clientX), orig: { ...r } };
+      });
+      el.addEventListener("pointermove", (ev) => {
+        if (!this._drag || this._drag.idx !== idx || this._drag.mode !== mode) return;
+        this._applyDrag(this._timeAtClientX(ev.clientX));
+        this._positionBands();
+      });
+      const end = () => {
+        if (!this._drag || this._drag.idx !== idx || this._drag.mode !== mode) return;
+        this._drag = null;
+        this._commitRanges(this._ranges);
+      };
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+    }
+
+    _bindHandleKeys(el, idx, mode) {
+      el.addEventListener("keydown", (ev) => {
+        if (ev.code !== "ArrowLeft" && ev.code !== "ArrowRight") return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const step = (ev.shiftKey ? 1 : 1 / this.getFps()) * (ev.code === "ArrowLeft" ? -1 : 1);
+        const r = this._ranges[idx];
+        this._drag = { idx, mode, anchorT: 0, orig: { ...r } };
+        this._applyDrag((mode === "start" ? r.start_s : r.end_s) + step);
+        this._drag = null;
+        this._commitRanges(this._ranges);
+        const band = this._bandEls[Math.min(idx, this._bandEls.length - 1)];
+        if (band) band[mode].focus();
+      });
+    }
+
+    _positionBands() {
+      const dur = this.getDuration() || 1;
+      this._ranges.forEach((r, i) => {
+        const els = this._bandEls[i];
+        if (!els) return;
+        els.band.style.setProperty("--l", `${(r.start_s / dur) * 100}%`);
+        els.band.style.setProperty("--w", `${((r.end_s - r.start_s) / dur) * 100}%`);
+        for (const [mode, val] of [["start", r.start_s], ["end", r.end_s]]) {
+          els[mode].setAttribute("aria-valuemax", String(dur));
+          els[mode].setAttribute("aria-valuenow", String(val));
+          els[mode].setAttribute("aria-valuetext", formatClock(val));
+        }
+      });
+    }
+
+    _renderRanges() {
+      if (this.rangeLayer) {
+        this._bandEls = this._ranges.map((_r, i) => {
+          const band = document.createElement("div");
+          band.classList.add("range-band");
+          const els = { band };
+          for (const mode of ["start", "end"]) {
+            const h = document.createElement("div");
+            h.classList.add("range-handle", `range-handle-${mode}`);
+            h.setAttribute("role", "slider");
+            h.setAttribute("tabindex", "0");
+            h.setAttribute("aria-label", `Range ${i + 1} ${mode}`);
+            h.setAttribute("aria-valuemin", "0");
+            this._bindDrag(h, i, mode);
+            this._bindHandleKeys(h, i, mode);
+            band.appendChild(h);
+            els[mode] = h;
+          }
+          this._bindDrag(band, i, "move");
+          return els;
+        });
+        this.rangeLayer.replaceChildren(...this._bandEls.map((e) => e.band));
+        this._positionBands();
+      }
+
+      if (this.rangeChips) {
+        this.rangeChips.replaceChildren(
+          ...this._ranges.map((r, i) => {
+            const li = document.createElement("li");
+            li.classList.add("range-chip");
+            const label = document.createElement("span");
+            label.textContent = `${formatClock(r.start_s)} – ${formatClock(r.end_s)}`;
+            const btn = document.createElement("button");
+            btn.setAttribute("type", "button");
+            btn.setAttribute("aria-label", `Remove range ${i + 1}`);
+            btn.textContent = "×";
+            btn.addEventListener("click", () => this.removeRange(i));
+            li.appendChild(label);
+            li.appendChild(btn);
+            return li;
+          })
+        );
+      }
+
+      if (this.markInBtn) {
+        this.markInBtn.classList.toggle("is-pending", this._pendingIn !== null);
+        this.markInBtn.setAttribute("aria-pressed", String(this._pendingIn !== null));
+      }
+
+      if (this.rangeSummary) {
+        const n = this._ranges.length;
+        const total = this._ranges.reduce((acc, r) => acc + (r.end_s - r.start_s), 0);
+        if (this._pendingIn !== null) {
+          this.rangeSummary.textContent = `In at ${formatClock(this._pendingIn)} · press Mark Out`;
+        } else if (n === 0) {
+          this.rangeSummary.textContent = "No ranges · whole video";
+        } else {
+          this.rangeSummary.textContent = `${n} range${n > 1 ? "s" : ""} · ${formatDuration(total)} of ${formatDuration(this.getDuration())}`;
+        }
+      }
     }
 
     _updatePlayPauseLabel() {
@@ -476,6 +734,13 @@
       if (!this.hasVideo()) return;
       const duration = Math.max(0.001, this.getDuration() || 1);
       const layout = { cw, ch, pad, usableW, trackY, trackH, duration };
+
+      ctx.fillStyle = "rgba(52, 211, 153, 0.32)";
+      for (const r of this._analysedRanges) {
+        ctx.beginPath();
+        ctx.roundRect(pad + (r.start_s / duration) * usableW, trackY, Math.max(2, ((r.end_s - r.start_s) / duration) * usableW), trackH, 3);
+        ctx.fill();
+      }
 
       // Played fill
       const progressRatio = Math.max(0, Math.min(1, this.getCurrentTime() / duration));
@@ -527,5 +792,5 @@
     }
   }
 
-  window.VBallMediaPlayer = { MediaPlayer };
+  window.VBallMediaPlayer = { MediaPlayer, normalizeRanges, formatClock, formatDuration };
 })();
