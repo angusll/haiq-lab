@@ -1252,6 +1252,7 @@ body {
 
 .play-item {
   display: flex;
+  flex-shrink: 0;
   align-items: stretch;
   background: var(--bg-0);
   border: 1px solid var(--border-subtle);
