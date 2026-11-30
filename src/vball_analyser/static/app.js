@@ -888,9 +888,15 @@ function renderPlaysList() {
   if (!state.session || !state.session.plays.length) {
     const empty = document.createElement("div");
     empty.className = "plays-empty";
-    empty.textContent = state.session
-      ? "Scanning video for set-and-hit plays..."
-      : "Load a video to inspect detected plays.";
+    let msg = "Load a video to inspect detected plays.";
+    if (state.session && state.session.analysed_ranges === null) {
+      msg = "Not analysed yet. Mark ranges on the timeline, then press Analyse.";
+    } else if (state.session && state.session.status === "ready") {
+      msg = "No set-and-hit plays found.";
+    } else if (state.session) {
+      msg = "Scanning video for set-and-hit plays...";
+    }
+    empty.textContent = msg;
     els.playsList.appendChild(empty);
     return;
   }

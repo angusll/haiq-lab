@@ -1,7 +1,7 @@
 # Analysis Range Selector Design
 
 **Date:** 2026-11-30
-**Status:** Approved
+**Status:** Implemented
 
 ## Intent & Why
 

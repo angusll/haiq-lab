@@ -2337,16 +2337,21 @@ body {
     min-width: 0;
   }
 
+  .range-band {
+    top: 0;
+    bottom: 0;
+  }
+
   .range-handle {
-    width: 18px;
+    width: 24px;
   }
 
   .range-handle-start {
-    left: -9px;
+    left: -12px;
   }
 
   .range-handle-end {
-    right: -9px;
+    right: -12px;
   }
 
   .keyframes-strip {
