@@ -1810,10 +1810,13 @@
       try {
         showBanner("", false);
         await ensureLinkedVideoForServe();
+        const mp = mediaPlayer();
+        const ranges = mp.getRanges();
+        if (!(await mp.confirmWholeVideo())) return;
         const srv = sState.activeServer === "All" ? "Unassigned" : sState.activeServer;
         const payload = await postServe(
           `/api/serve-sessions/${encodeURIComponent(sState.session.serve_session_id)}/auto-detect`,
-          { server_name: srv }
+          ranges.length ? { server_name: srv, ranges } : { server_name: srv }
         );
         applyServePayload(payload);
       } catch (err) {

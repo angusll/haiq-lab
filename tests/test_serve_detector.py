@@ -682,6 +682,60 @@ def test_continuous_long_rally_beyond_cooldown_does_not_double_record(tmp_path: 
     assert events[0].timestamp_s is not None and abs(events[0].timestamp_s - 1.6) < 0.25
 
 
+class _RecordingServePredictor(FakeServePredictor):
+    def __init__(self) -> None:
+        super().__init__([], [])
+        self.coarse_ts: list[float] = []
+        self.fine_ts: list[float] = []
+
+    def scan_coarse(self, frames, calibration):
+        self.coarse_ts.extend(ts for _i, ts, _bgr in frames)
+        return super().scan_coarse(frames, calibration)
+
+    def detect_balls(self, frames, calibration):
+        self.fine_ts.extend(ts for _i, ts, _bgr in frames)
+        return super().detect_balls(frames, calibration)
+
+
+@pytest.fixture(scope="module")
+def long_serve_clip(tmp_path_factory) -> tuple[Path, VideoMetadata]:
+    from vball_analyser.video_io import probe_video
+
+    path = tmp_path_factory.mktemp("serve_long") / "long.mp4"
+    make_synthetic_baseline_video(path, duration_s=30.0, fps=10)
+    return path, probe_video(path)
+
+
+def test_candidate_windows_only_scan_inside_ranges(long_serve_clip) -> None:
+    from vball_analyser.serve_detector import _extract_candidate_windows
+
+    path, meta = long_serve_clip
+    net_cal = NetCalibration(left_point=Point2D(x=200.0, y=300.0), right_point=Point2D(x=1000.0, y=300.0))
+    predictor = _RecordingServePredictor()
+    _extract_candidate_windows(path, meta, net_cal, predictor, 370.0, 300.0, ranges=[(4.0, 28.0)])
+    assert predictor.coarse_ts
+    assert all(4.0 - 0.1 <= ts <= 28.0 + 0.1 for ts in predictor.coarse_ts)
+
+
+def test_candidate_windows_short_range_returns_range(long_serve_clip) -> None:
+    from vball_analyser.serve_detector import _extract_candidate_windows
+
+    path, meta = long_serve_clip
+    net_cal = NetCalibration(left_point=Point2D(x=200.0, y=300.0), right_point=Point2D(x=1000.0, y=300.0))
+    predictor = _RecordingServePredictor()
+    windows = _extract_candidate_windows(path, meta, net_cal, predictor, 370.0, 300.0, ranges=[(5.0, 12.0)])
+    assert windows == [(5.0, 12.0)]
+    assert predictor.coarse_ts == []
+
+
+def test_detect_serve_events_forwards_ranges(long_serve_clip) -> None:
+    path, meta = long_serve_clip
+    predictor = _RecordingServePredictor()
+    detect_serve_events(path, _test_calibration(), predictor, meta, ranges=[(5.0, 12.0)])
+    assert predictor.fine_ts
+    assert all(5.0 - 0.1 <= ts <= 12.0 + 0.1 for ts in predictor.fine_ts)
+
+
 def _build_movement_scenario(
     tmp_path: Path,
     filename: str,

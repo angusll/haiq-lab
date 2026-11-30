@@ -126,6 +126,11 @@ class VideoMetadata(BaseModel):
     codec: str
 
 
+class TimeRange(BaseModel):
+    start_s: float = Field(ge=0.0)
+    end_s: float = Field(gt=0.0)
+
+
 class ZoneSetWindowStats(BaseModel):
     zone: str
     count: int = 0
@@ -181,6 +186,7 @@ class AnalysisSession(BaseModel):
     metadata: VideoMetadata
     calibration: NetCalibration
     plays: list[PlayAnalysis] = Field(default_factory=list)
+    analysed_ranges: list[tuple[float, float]] | None = None
     session_mode: Literal["drill", "match"] = "drill"
     summary: StudioSessionSummary | None = None
 

@@ -424,6 +424,58 @@ def test_yolo_predictor_warmup_and_app_startup_preload(tmp_path: Path) -> None:
         assert resp.status_code == 200
 
 
+class _RecordingPredictor(SyntheticColorPredictor):
+    def __init__(self) -> None:
+        self.seen_ts: list[float] = []
+
+    def scan_coarse(self, frames, calibration):
+        self.seen_ts.extend(ts for _i, ts, _bgr in frames)
+        return super().scan_coarse(frames, calibration)
+
+
+@pytest.fixture(scope="module")
+def long_clip(tmp_path_factory) -> Path:
+    path = tmp_path_factory.mktemp("long") / "long.mp4"
+    make_synthetic_baseline_video(path, duration_s=30.0, fps=10, rally_windows=[(4.0, 6.0), (20.0, 22.0)])
+    return path
+
+
+def test_scan_candidate_plays_only_decodes_inside_ranges(long_clip: Path) -> None:
+    meta = probe_video(long_clip)
+    cal = auto_detect_net_tape([])
+    predictor = _RecordingPredictor()
+    scan_candidate_plays(long_clip, cal, predictor, meta, ranges=[(2.0, 25.0)])
+    assert predictor.seen_ts
+    assert all(2.0 - 0.1 <= ts <= 25.0 + 0.1 for ts in predictor.seen_ts)
+
+
+def test_scan_candidate_plays_windows_stay_inside_ranges(long_clip: Path) -> None:
+    meta = probe_video(long_clip)
+    ranges = [(0.0, 21.0), (21.5, 30.0)]
+    windows = scan_candidate_plays(long_clip, auto_detect_net_tape([]), _RecordingPredictor(), meta, ranges=ranges)
+    assert windows
+    for ws, we in windows:
+        assert any(rs <= ws < we <= re for rs, re in ranges)
+
+
+def test_scan_candidate_plays_short_range_returns_range(long_clip: Path) -> None:
+    meta = probe_video(long_clip)
+    predictor = _RecordingPredictor()
+    windows = scan_candidate_plays(long_clip, auto_detect_net_tape([]), predictor, meta, ranges=[(3.0, 8.0)])
+    assert windows == [(3.0, 8.0)]
+    assert predictor.seen_ts == []
+
+
+def test_scan_candidate_plays_nvdec_uses_range_length(long_clip: Path, monkeypatch) -> None:
+    import vball_analyser.detector as detector_mod
+
+    seen: list[int] = []
+    monkeypatch.setattr(detector_mod, "should_use_nvdec", lambda n: seen.append(n) or False)
+    meta = probe_video(long_clip).model_copy(update={"frame_count": 500_000})
+    scan_candidate_plays(long_clip, auto_detect_net_tape([]), _RecordingPredictor(), meta, ranges=[(0.0, 25.0)])
+    assert seen == [int(25.0 * meta.fps)]
+
+
 def test_legacy_session_load_mode_toggle_and_side_swap_clears_stale_hitter(
     synthetic_clip: tuple[Path, dict], tmp_path: Path
 ) -> None:

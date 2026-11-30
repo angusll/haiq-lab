@@ -13,13 +13,14 @@ from vball_analyser.config import AppConfig
 from vball_analyser.detector import SyntheticColorPredictor
 
 
-def _make_client(tmp_path: Path) -> tuple[TestClient, AppConfig]:
+def _make_client(tmp_path: Path, **cfg_overrides) -> tuple[TestClient, AppConfig]:
     allowed_dir = tmp_path / "allowed"
     allowed_dir.mkdir(parents=True, exist_ok=True)
     cfg = AppConfig(
         data_dir=tmp_path / "data",
         secret_file=tmp_path / ".vball_secret",
         allowed_local_dirs=(allowed_dir,),
+        **cfg_overrides,
     )
     app = create_app(config=cfg, predictor=SyntheticColorPredictor())
     return TestClient(app), cfg
@@ -387,6 +388,146 @@ def test_receive_quality_api_endpoints_and_server_filter(tmp_path: Path) -> None
         assert d1.status_code == 200
         assert "receive_summary" in d1.json()
         assert d1.json()["receive_summary"]["scored_count"] == 1
+
+
+def _load_local(client: TestClient, hdr: dict, path: Path, skip: bool = True) -> dict:
+    res = client.post("/api/sessions/local", json={"path": str(path), "skip_analysis": skip}, headers=hdr)
+    assert res.status_code == 200
+    return res.json()
+
+
+def _wait_video_ready(client: TestClient, session_id: str) -> dict:
+    deadline = time.monotonic() + 30.0
+    body = client.get(f"/api/sessions/{session_id}").json()
+    while body["status"] == "queued" and time.monotonic() < deadline:
+        time.sleep(0.1)
+        body = client.get(f"/api/sessions/{session_id}").json()
+    return body
+
+
+def test_long_local_video_skips_auto_analysis(tmp_path: Path, monkeypatch) -> None:
+    import vball_analyser.app as app_mod
+
+    calls: list[Path] = []
+    real_ensure = app_mod.ensure_web_playable_mp4
+    monkeypatch.setattr(app_mod, "ensure_web_playable_mp4", lambda src, sdir: calls.append(src) or real_ensure(src, sdir))
+    client, cfg = _make_client(tmp_path, auto_analyse_max_sec=1.0)
+    vid = cfg.allowed_local_dirs[0] / "long.mp4"
+    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
+    with client:
+        hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
+        body = _load_local(client, hdr, vid, skip=False)
+        assert body["status"] == "queued"
+        assert body["analysed_ranges"] is None
+        ready = _wait_video_ready(client, body["session_id"])
+        assert ready["status"] == "ready"
+        assert ready["analysed_ranges"] is None
+        assert ready["plays"] == []
+
+        with vid.open("rb") as fh:
+            up = client.post(
+                "/api/sessions/upload",
+                files={"file": ("long.mp4", fh.read(), "video/mp4")},
+                headers=hdr,
+            )
+        assert up.status_code == 200
+        assert up.json()["status"] == "queued"
+        assert up.json()["analysed_ranges"] is None
+        up_ready = _wait_video_ready(client, up.json()["session_id"])
+        assert up_ready["status"] == "ready"
+        assert up_ready["plays"] == []
+    assert len(calls) == 2
+
+
+class _FailingPredictor(SyntheticColorPredictor):
+    def detect_balls(self, frames, calibration):
+        raise RuntimeError("boom")
+
+
+def test_failed_analysis_clears_analysed_ranges(tmp_path: Path) -> None:
+    allowed_dir = tmp_path / "allowed"
+    allowed_dir.mkdir(parents=True)
+    cfg = AppConfig(data_dir=tmp_path / "data", secret_file=tmp_path / ".vball_secret", allowed_local_dirs=(allowed_dir,))
+    client = TestClient(create_app(config=cfg, predictor=_FailingPredictor()))
+    vid = allowed_dir / "fail.mp4"
+    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
+    with client:
+        hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
+        sid = _load_local(client, hdr, vid, skip=False)["session_id"]
+        deadline = time.monotonic() + 30.0
+        body = client.get(f"/api/sessions/{sid}").json()
+        while body["status"] not in {"ready", "error"} and time.monotonic() < deadline:
+            time.sleep(0.1)
+            body = client.get(f"/api/sessions/{sid}").json()
+        assert body["status"] == "error"
+        assert body["analysed_ranges"] is None
+
+
+def test_short_local_video_auto_analyses_full_range(tmp_path: Path) -> None:
+    client, cfg = _make_client(tmp_path)
+    vid = cfg.allowed_local_dirs[0] / "short.mp4"
+    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
+    with client:
+        hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
+        body = _load_local(client, hdr, vid, skip=False)
+        assert body["status"] == "queued"
+        assert body["analysed_ranges"] == [[0.0, body["metadata"]["duration_s"]]]
+
+
+def test_rerun_validates_and_stores_ranges(tmp_path: Path) -> None:
+    client, cfg = _make_client(tmp_path)
+    vid = cfg.allowed_local_dirs[0] / "rerun.mp4"
+    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
+    with client:
+        hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
+
+        sid = _load_local(client, hdr, vid)["session_id"]
+        bad = client.post(f"/api/sessions/{sid}/rerun", json={"ranges": [{"start_s": 50, "end_s": 60}]}, headers=hdr)
+        assert bad.status_code == 400
+
+        too_many = [{"start_s": float(i), "end_s": float(i) + 0.5} for i in range(21)]
+        assert client.post(f"/api/sessions/{sid}/rerun", json={"ranges": too_many}, headers=hdr).status_code == 422
+
+        ok = client.post(f"/api/sessions/{sid}/rerun", json={"ranges": [{"start_s": 0.0, "end_s": 1.4}]}, headers=hdr)
+        assert ok.status_code == 200
+        assert ok.json()["analysed_ranges"] == [[0.0, 1.4]]
+
+        sid2 = _load_local(client, hdr, vid)
+        full = client.post(f"/api/sessions/{sid2['session_id']}/rerun", json={}, headers=hdr)
+        assert full.status_code == 200
+        assert full.json()["analysed_ranges"] == [[0.0, sid2["metadata"]["duration_s"]]]
+
+
+def test_auto_detect_validates_ranges(tmp_path: Path) -> None:
+    client, cfg = _make_client(tmp_path)
+    vid = cfg.allowed_local_dirs[0] / "serve_rng.mp4"
+    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
+    with client:
+        hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
+        vid_id = _load_local(client, hdr, vid)["session_id"]
+        sid = client.post("/api/serve-sessions", json={"name": "Rng", "video_session_id": vid_id}, headers=hdr).json()["session"]["serve_session_id"]
+        client.post(
+            f"/api/serve-sessions/{sid}/calibration",
+            json={
+                "front_left": {"x": 200.0, "y": 320.0},
+                "front_right": {"x": 850.0, "y": 320.0},
+                "attack_right": {"x": 940.0, "y": 420.0},
+                "attack_left": {"x": 110.0, "y": 420.0},
+            },
+            headers=hdr,
+        )
+        bad = client.post(
+            f"/api/serve-sessions/{sid}/auto-detect",
+            json={"server_name": "#7", "ranges": [{"start_s": 40.0, "end_s": 50.0}]},
+            headers=hdr,
+        )
+        assert bad.status_code == 400
+        ok = client.post(
+            f"/api/serve-sessions/{sid}/auto-detect",
+            json={"server_name": "#7", "ranges": [{"start_s": 0.0, "end_s": 1.4}]},
+            headers=hdr,
+        )
+        assert ok.status_code == 200
 
 
 def test_serve_session_mode_passers_roster_sanitization_and_splits_api(tmp_path: Path) -> None:

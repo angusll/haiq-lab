@@ -554,34 +554,33 @@ def _extract_candidate_windows(
     predictor: FramePredictor,
     net_center_y: float,
     net_tape_y: float,
+    ranges: list[tuple[float, float]] | None = None,
 ) -> list[tuple[float, float]]:
-    if metadata.duration_s <= DEFAULT_CONFIG.short_clip_max_sec:
-        return [(0.0, metadata.duration_s)]
-
     batch_size = int(getattr(predictor, "batch_size", None) or getattr(predictor, "_batch_size", 16) or 16)
-    use_nvdec = should_use_nvdec(metadata.frame_count)
-    coarse_balls: list[BallDetection] = []
-    for batch in iter_video_frame_batches(
-        video_path,
-        start_s=0.0,
-        end_s=metadata.duration_s,
-        sample_fps=6.0,
-        batch_size=batch_size,
-        use_nvdec=use_nvdec,
-    ):
-        b_chunk, _ = predictor.scan_coarse(batch, net_cal)
-        coarse_balls.extend(b_chunk)
-    series = _select_best_ball_series(coarse_balls)
-    landings = _find_serve_landing_balls(
-        series, net_center_y=net_center_y, net_tape_y=net_tape_y, max_gap_s=0.65, min_points=3
-    )
-    if not landings:
-        return []
-
-    raw_windows = [
-        (max(0.0, b.timestamp_s - 2.5), min(metadata.duration_s, b.timestamp_s + 3.0))
-        for b in landings
-    ]
+    raw_windows: list[tuple[float, float]] = []
+    for start_s, end_s in ranges or [(0.0, metadata.duration_s)]:
+        if end_s - start_s <= DEFAULT_CONFIG.short_clip_max_sec:
+            raw_windows.append((start_s, end_s))
+            continue
+        coarse_balls: list[BallDetection] = []
+        for batch in iter_video_frame_batches(
+            video_path,
+            start_s=start_s,
+            end_s=end_s,
+            sample_fps=6.0,
+            batch_size=batch_size,
+            use_nvdec=should_use_nvdec(int((end_s - start_s) * metadata.fps)),
+        ):
+            b_chunk, _ = predictor.scan_coarse(batch, net_cal)
+            coarse_balls.extend(b_chunk)
+        series = _select_best_ball_series(coarse_balls)
+        landings = _find_serve_landing_balls(
+            series, net_center_y=net_center_y, net_tape_y=net_tape_y, max_gap_s=0.65, min_points=3
+        )
+        raw_windows.extend(
+            (max(0.0, b.timestamp_s - 2.5), min(metadata.duration_s, b.timestamp_s + 3.0))
+            for b in landings
+        )
     max_merged_window_s = 25.0
     merged: list[tuple[float, float]] = []
     for ws, we in sorted(raw_windows):
@@ -618,6 +617,7 @@ def detect_serve_events(
     server_name: str = "Unassigned",
     setter_target: Point2D | None = None,
     ring_radii_m: tuple[float, float, float] | None = None,
+    ranges: list[tuple[float, float]] | None = None,
 ) -> list[ServeEvent]:
     """Detect serve events in video_path and project landing spots, passers & receive quality onto court meters."""
     H, _H_inv = compute_court_homography(calibration)
@@ -626,7 +626,9 @@ def detect_serve_events(
     net_center_y = 0.5 * (norm_cal.front_left.y + norm_cal.front_right.y)
     net_tape_y = 0.5 * (net_cal.left_point.y + net_cal.right_point.y)
 
-    windows = _extract_candidate_windows(video_path, metadata, net_cal, predictor, net_center_y, net_tape_y)
+    windows = _extract_candidate_windows(
+        video_path, metadata, net_cal, predictor, net_center_y, net_tape_y, ranges
+    )
     events: list[ServeEvent] = []
     next_allowed_t = -1e9
     last_received_t: float | None = None

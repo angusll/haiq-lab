@@ -7,7 +7,7 @@ import queue
 import threading
 from fractions import Fraction
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 
 import av
 import cv2
@@ -20,6 +20,23 @@ logger = logging.getLogger(__name__)
 # Enable NVIDIA NVDEC hardware decoding only on long videos (>100k frames, ~55+ min at 30fps)
 # where GPU decode amortization outweighs CUDA hwcontext startup overhead.
 NVDEC_MIN_FRAMES = 100_000
+
+
+def normalize_ranges(
+    ranges: Iterable[tuple[float, float]] | None, duration_s: float, min_len_s: float = 1.0
+) -> list[tuple[float, float]]:
+    if not ranges:
+        return [(0.0, float(duration_s))]
+    clamped = sorted((max(0.0, float(s)), min(float(duration_s), float(e))) for s, e in ranges)
+    merged: list[tuple[float, float]] = []
+    for s, e in clamped:
+        if e - s < min_len_s:
+            continue
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return merged
 
 
 def should_use_nvdec(frame_count: int | None) -> bool:

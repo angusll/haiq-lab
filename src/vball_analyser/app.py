@@ -27,7 +27,7 @@ from vball_analyser.detector import (
     analyse_play_windows_shared,
     scan_candidate_plays,
 )
-from vball_analyser.models import AnalysisSession, CourtCalibration, PasserPosition, Point2D, ServeSession
+from vball_analyser.models import AnalysisSession, CourtCalibration, PasserPosition, Point2D, ServeSession, TimeRange
 from vball_analyser.renderer import export_annotated_play_mp4
 from vball_analyser.security import (
     ALLOWED_HTTP_METHODS,
@@ -49,6 +49,7 @@ from vball_analyser.storage import SessionStore, validate_safe_id
 from vball_analyser.video_io import (
     ensure_web_playable_mp4,
     iter_video_frames,
+    normalize_ranges,
     parse_byte_range,
     probe_video,
     validate_video_magic_bytes,
@@ -99,6 +100,18 @@ class NetCourtCalibrationRequest(BaseModel):
 
 class AutoDetectServesRequest(BaseModel):
     server_name: str = Field(default="Unassigned", max_length=32)
+    ranges: list[TimeRange] | None = Field(default=None, max_length=20)
+
+
+class AnalyseRequest(BaseModel):
+    ranges: list[TimeRange] | None = Field(default=None, max_length=20)
+
+
+def _normalize_request_ranges(ranges: list[TimeRange] | None, duration_s: float) -> list[tuple[float, float]]:
+    norm = normalize_ranges([(r.start_s, r.end_s) for r in ranges] if ranges else None, duration_s)
+    if not norm:
+        raise HTTPException(status_code=400, detail="No valid ranges inside the video.")
+    return norm
 
 
 class AddServeRequest(BaseModel):
@@ -259,7 +272,9 @@ def create_app(
             raise HTTPException(status_code=403, detail="Invalid CSRF token.")
         return sid
 
-    async def _run_session_analysis(session_id: str, source_path: Path) -> None:
+    async def _run_session_analysis(
+        session_id: str, source_path: Path, ranges: list[tuple[float, float]] | None = None
+    ) -> None:
         sdir = store.session_dir(session_id)
 
         def _set_fields(**fields: object) -> AnalysisSession:
@@ -277,16 +292,19 @@ def create_app(
             metadata = session.metadata
             if web_mp4 != source_path:
                 metadata = await asyncio.to_thread(probe_video, web_mp4)
+            ranges = ranges or [(0.0, metadata.duration_s)]
+            first_start, first_end = ranges[0]
 
             detected_cal = None
             if not session.calibration.is_manual:
                 sample_frames = await asyncio.to_thread(
-                    lambda: [bgr for _i, _t, bgr in iter_video_frames(web_mp4, start_s=0.0, end_s=min(8.0, metadata.duration_s), sample_fps=2.0)]
+                    lambda: [bgr for _i, _t, bgr in iter_video_frames(web_mp4, start_s=first_start, end_s=min(first_start + 8.0, first_end), sample_fps=2.0)]
                 )
                 detected_cal = await asyncio.to_thread(auto_detect_net_tape, sample_frames)
 
             def _apply_probe(s: AnalysisSession) -> None:
                 s.metadata = metadata
+                s.analysed_ranges = ranges
                 # Keep a calibration the user set by hand while auto-detection was running
                 if detected_cal is not None and not s.calibration.is_manual:
                     detected_cal.net_height_m = s.calibration.net_height_m
@@ -297,10 +315,10 @@ def create_app(
 
             async with gpu_lock:
                 windows = await asyncio.to_thread(
-                    scan_candidate_plays, web_mp4, session.calibration, active_predictor, session.metadata
+                    scan_candidate_plays, web_mp4, session.calibration, active_predictor, session.metadata, ranges
                 )
                 if not windows:
-                    windows = [(0.0, min(session.metadata.duration_s, 6.0))]
+                    windows = [(first_start, min(first_end, first_start + 6.0))]
 
                 # Returns the latest calibration/mode in case the user adjusted them while scanning
                 latest = _set_fields(status="analysing", progress_pct=35.0)
@@ -333,12 +351,49 @@ def create_app(
         except Exception:
             logger.exception("Analysis pipeline failed for session %s", session_id)
             try:
-                _set_fields(status="error", error_message="Video analysis failed. Check server logs for details.")
+                _set_fields(
+                    status="error",
+                    error_message="Video analysis failed. Check server logs for details.",
+                    analysed_ranges=None,
+                )
             except Exception:
                 pass
 
-    def _schedule_analysis(session_id: str, source_path: Path) -> None:
-        task = asyncio.create_task(_run_session_analysis(session_id, source_path))
+    def _schedule_analysis(
+        session_id: str, source_path: Path, ranges: list[tuple[float, float]] | None = None
+    ) -> None:
+        task = asyncio.create_task(_run_session_analysis(session_id, source_path, ranges))
+        active_tasks.add(task)
+        task.add_done_callback(active_tasks.discard)
+
+    async def _run_web_prepare(session_id: str, source_path: Path) -> None:
+        try:
+            web_mp4 = await asyncio.to_thread(ensure_web_playable_mp4, source_path, store.session_dir(session_id))
+            metadata = await asyncio.to_thread(probe_video, web_mp4) if web_mp4 != source_path else None
+
+            def _apply_ready(s: AnalysisSession) -> None:
+                if metadata is not None:
+                    s.metadata = metadata
+                s.status = "ready"
+                s.progress_pct = 100.0
+
+            store.mutate_session(session_id, _apply_ready)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Video preparation failed for session %s", session_id)
+
+            def _apply_error(s: AnalysisSession) -> None:
+                s.status = "error"
+                s.error_message = "Video preparation failed. Check server logs for details."
+
+            try:
+                store.mutate_session(session_id, _apply_error)
+            except Exception:
+                pass
+
+    def _schedule_web_prepare(session_id: str, source_path: Path) -> None:
+        task = asyncio.create_task(_run_web_prepare(session_id, source_path))
         active_tasks.add(task)
         task.add_done_callback(active_tasks.discard)
 
@@ -429,6 +484,7 @@ def create_app(
             shutil.rmtree(sdir, ignore_errors=True)
             raise HTTPException(status_code=400, detail="Unable to decode uploaded video.") from exc
 
+        auto_skip = not skip_analysis and meta.duration_s > config.auto_analyse_max_sec
         initial_cal = auto_detect_net_tape([])
         initial_cal.net_height_m = net_height_m
         if skip_analysis:
@@ -444,10 +500,13 @@ def create_app(
             metadata=meta,
             calibration=initial_cal,
             plays=[],
+            analysed_ranges=None if skip_analysis or auto_skip else [(0.0, meta.duration_s)],
             session_mode=session_mode,
         )
         store.save_session(session)
-        if not skip_analysis:
+        if auto_skip:
+            _schedule_web_prepare(session_id, dest_path)
+        elif not skip_analysis:
             _schedule_analysis(session_id, dest_path)
         return JSONResponse(session.model_dump())
 
@@ -473,6 +532,7 @@ def create_app(
         sdir = store.create_session_dir(session_id)
         (sdir / "video_path.txt").write_text(str(resolved), encoding="utf-8")
 
+        auto_skip = not body.skip_analysis and meta.duration_s > config.auto_analyse_max_sec
         initial_cal = auto_detect_net_tape([])
         initial_cal.net_height_m = body.net_height_m
         if body.skip_analysis:
@@ -488,10 +548,13 @@ def create_app(
             metadata=meta,
             calibration=initial_cal,
             plays=[],
+            analysed_ranges=None if body.skip_analysis or auto_skip else [(0.0, meta.duration_s)],
             session_mode=body.session_mode,
         )
         store.save_session(session)
-        if not body.skip_analysis:
+        if auto_skip:
+            _schedule_web_prepare(session_id, resolved)
+        elif not body.skip_analysis:
             _schedule_analysis(session_id, resolved)
         return JSONResponse(session.model_dump())
 
@@ -590,7 +653,9 @@ def create_app(
         return JSONResponse(updated.model_dump())
 
     @app.post("/api/sessions/{session_id}/rerun")
-    async def rerun_session_detection(session_id: str, request: Request) -> JSONResponse:
+    async def rerun_session_detection(
+        session_id: str, request: Request, body: AnalyseRequest | None = None
+    ) -> JSONResponse:
         _require_csrf(request)
         try:
             session = store.load_session(session_id)
@@ -603,6 +668,7 @@ def create_app(
 
         if session.status in {"queued", "scanning", "analysing"}:
             raise HTTPException(status_code=409, detail="Session analysis is already in progress.")
+        ranges = _normalize_request_ranges(body.ranges if body else None, session.metadata.duration_s)
 
         for cache_file in sdir.glob("ball_cache_*.json"):
             cache_file.unlink(missing_ok=True)
@@ -615,8 +681,9 @@ def create_app(
         session.status = "queued"
         session.progress_pct = 0.0
         session.error_message = None
+        session.analysed_ranges = ranges
         store.save_session(session)
-        _schedule_analysis(session_id, video_path)
+        _schedule_analysis(session_id, video_path, ranges)
         return JSONResponse(session.model_dump())
 
     @app.post("/api/sessions/{session_id}/plays/add")
@@ -794,7 +861,9 @@ def create_app(
             ).model_dump(),
         }
 
-    async def _run_serve_auto_detect(serve_session_id: str, server_name: str) -> None:
+    async def _run_serve_auto_detect(
+        serve_session_id: str, server_name: str, ranges: list[tuple[float, float]] | None = None
+    ) -> None:
         try:
             serve_sess = serve_store.load_session(serve_session_id)
             if not serve_sess.video_session_id or serve_sess.court_calibration is None:
@@ -817,6 +886,7 @@ def create_app(
                     server_name,
                     setter_target=serve_sess.setter_target,
                     ring_radii_m=serve_sess.receive_ring_radii_m,
+                    ranges=ranges,
                 )
 
             updated = serve_store.replace_auto_serves(serve_session_id, detected)
@@ -980,6 +1050,7 @@ def create_app(
             if sess.court_calibration is None or not sess.court_calibration.is_calibrated:
                 raise ValueError("Calibrate the court (via Net or 4-Corner Floor) before auto-detection.")
             store.resolve_web_video_path(sess.video_session_id)
+            video_duration_s = store.load_session(sess.video_session_id).metadata.duration_s
         except HTTPException:
             raise
         except ValueError as exc:
@@ -987,12 +1058,13 @@ def create_app(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail="Serve session or linked video not found.") from exc
 
+        ranges = _normalize_request_ranges(body.ranges, video_duration_s)
         sess.status = "scanning"
         sess.progress_pct = 5.0
         sess.error_message = None
         serve_store.save_session(sess)
 
-        task = asyncio.create_task(_run_serve_auto_detect(serve_session_id, body.server_name))
+        task = asyncio.create_task(_run_serve_auto_detect(serve_session_id, body.server_name, ranges))
         active_tasks.add(task)
         task.add_done_callback(active_tasks.discard)
         return JSONResponse(_serve_payload(sess, server_filter=server))

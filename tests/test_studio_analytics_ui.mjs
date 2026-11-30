@@ -212,6 +212,7 @@ async function makeHarness(mutate = () => {}) {
   const mp = {
     mountTo() {}, requestRender() {}, hasVideo: () => false, loadSession() {}, setCanvasInteractive() {},
     getSessionId: () => "s1", pause() {}, getCurrentFrame: () => 0, jumpToFrame() {}, getCurrentTime: () => 0,
+    onRangesChange() {}, getRanges: () => [], confirmWholeVideo: async () => true,
   };
   const windowFake = { VBallMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } } };
   const sandbox = {

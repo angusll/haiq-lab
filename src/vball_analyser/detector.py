@@ -790,21 +790,37 @@ def scan_candidate_plays(
     calibration: NetCalibration,
     predictor: FramePredictor,
     metadata: VideoMetadata,
+    ranges: list[tuple[float, float]] | None = None,
 ) -> list[tuple[float, float]]:
     """Return one candidate [start_s, end_s] play window per distinct swing peak (short clips stay whole)."""
-    duration_s = metadata.duration_s
-    if duration_s <= 8.0:
-        return [(0.0, duration_s)]
+    return [
+        window
+        for start_s, end_s in (ranges or [(0.0, metadata.duration_s)])
+        for window in _scan_range(video_path, calibration, predictor, metadata, start_s, end_s)
+    ]
+
+
+def _scan_range(
+    video_path: Path,
+    calibration: NetCalibration,
+    predictor: FramePredictor,
+    metadata: VideoMetadata,
+    start_s: float,
+    end_s: float,
+) -> list[tuple[float, float]]:
+    span_s = end_s - start_s
+    if span_s <= 8.0:
+        return [(start_s, end_s)]
 
     batch_size = int(getattr(predictor, "batch_size", None) or getattr(predictor, "_batch_size", 16) or 16)
-    use_nvdec = should_use_nvdec(metadata.frame_count)
+    use_nvdec = should_use_nvdec(int((end_s - start_s) * metadata.fps))
     balls: list[BallDetection] = []
     people: list[tuple[int, float, tuple[float, float, float, float]]] = []
     seen_any = False
     for batch in iter_video_frame_batches(
         video_path,
-        start_s=0.0,
-        end_s=duration_s,
+        start_s=start_s,
+        end_s=end_s,
         sample_fps=10.0,
         batch_size=batch_size,
         use_nvdec=use_nvdec,
@@ -814,7 +830,7 @@ def scan_candidate_plays(
         balls.extend(b_chunk)
         people.extend(p_chunk)
     if not seen_any:
-        return [(0.0, min(duration_s, 5.0))]
+        return [(start_s, min(end_s, start_s + 5.0))]
     # Identify moving balls above net tape (+35px margin), scored by peak elevation
     by_ts: dict[float, list[BallDetection]] = {}
     for b in balls:
@@ -850,13 +866,13 @@ def scan_candidate_plays(
         triggers = [(ts, 10.0) for ts in sorted(jump_ts)]
 
     peaks = _select_swing_peaks(triggers) if triggers else []
-    if duration_s <= DEFAULT_CONFIG.short_clip_max_sec and len(peaks) <= 1:
-        return [(0.0, duration_s)]
+    if span_s <= DEFAULT_CONFIG.short_clip_max_sec and len(peaks) <= 1:
+        return [(start_s, end_s)]
 
     windows: list[tuple[float, float]] = []
     for t_peak in peaks:
-        w_start = max(0.0, round(t_peak - 2.6, 2))
-        w_end = min(duration_s, round(t_peak + 1.6, 2))
+        w_start = max(start_s, round(t_peak - 2.6, 2))
+        w_end = min(end_s, round(t_peak + 1.6, 2))
         if w_end - w_start >= 1.2:
             windows.append((w_start, w_end))
     return windows

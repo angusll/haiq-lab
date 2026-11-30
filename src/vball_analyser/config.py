@@ -46,6 +46,7 @@ class AppConfig:
     max_upload_bytes: int = int(os.environ.get("VBALL_MAX_UPLOAD_BYTES", str(2 * 1024 * 1024 * 1024)))
     allowed_extensions: frozenset[str] = frozenset({".mp4", ".mov", ".mkv", ".avi"})
     short_clip_max_sec: float = 20.0
+    auto_analyse_max_sec: float = 120.0
     default_net_height_m: float = 2.43
     net_width_m: float = 9.0
     bind_host: str = field(default_factory=_parse_bind_host)

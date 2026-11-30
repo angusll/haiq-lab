@@ -29,6 +29,13 @@ def test_single_video_element_and_media_player_slots(tmp_path: Path) -> None:
         assert 'id="studioPlayerSlot"' in html
         assert 'id="servePlayerSlot"' in html
         assert 'id="mediaPlayerRoot"' in html
+        for range_id in ("rangeLayer", "markInBtn", "markOutBtn", "clearRangesBtn", "rangeChips", "rangeSummary"):
+            assert f'id="{range_id}"' in html
+        assert 'id="analyseWholeDialog"' in html
+        dialog_html = html[html.index('id="analyseWholeDialog"'):]
+        dialog_html = dialog_html[: dialog_html.index("</dialog>")]
+        assert '<form method="dialog"' in dialog_html
+        assert 'value="cancel"' in dialog_html and 'value="confirm"' in dialog_html
         assert "/static/media_player.js" in html
 
         # media_player.js must load before app.js and serve_tab.js
@@ -84,6 +91,16 @@ def test_serve_tab_uses_shared_media_player_only() -> None:
         assert legacy_token not in serve_js, f"Legacy Serve player reference still present: {legacy_token}"
     assert "mediaPlayer" in serve_js
     assert "servePlayerSlot" in serve_js
+
+
+def test_studio_and_serve_send_ranges_behind_whole_video_confirm() -> None:
+    app_js = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    serve_js = (STATIC_DIR / "serve_tab.js").read_text(encoding="utf-8")
+    assert "mediaPlayer.getRanges()" in app_js
+    assert "mediaPlayer.confirmWholeVideo()" in app_js
+    assert "getRanges()" in serve_js
+    assert "confirmWholeVideo()" in serve_js
+    assert "ranges" in serve_js[serve_js.index("/auto-detect") :][:400]
 
 
 def test_serve_vulnerability_ui_dom_and_node_unit_tests(tmp_path: Path) -> None:

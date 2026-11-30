@@ -58,6 +58,7 @@ const els = {
   calScaleBadge: document.getElementById("calScaleBadge"),
   reassignHitterBtn: document.getElementById("reassignHitterBtn"),
   rerunDetectionBtn: document.getElementById("rerunDetectionBtn"),
+  rerunDetectionLabel: document.getElementById("rerunDetectionLabel"),
   modeHint: document.getElementById("modeHint"),
   cancelModeBtn: document.getElementById("cancelModeBtn"),
   shortcutLegend: document.getElementById("shortcutLegend"),
@@ -956,9 +957,20 @@ function renderPlaysList() {
   if (!state.session || !state.session.plays.length) {
     const empty = document.createElement("div");
     empty.className = "plays-empty";
-    empty.textContent = state.session
-      ? "Scanning video for set-and-hit plays..."
-      : "Load a video to inspect detected plays.";
+    let msg = "Load a video to inspect detected plays.";
+    if (state.session) {
+      const unanalysed = state.session.analysed_ranges === null;
+      if (state.session.status === "ready") {
+        msg = unanalysed
+          ? "No plays yet. Mark ranges on the timeline, then press Analyse."
+          : "No set-and-hit plays found.";
+      } else if (state.session.status === "queued" && unanalysed) {
+        msg = "Preparing video...";
+      } else {
+        msg = "Scanning video for set-and-hit plays...";
+      }
+    }
+    empty.textContent = msg;
     els.playsList.appendChild(empty);
     return;
   }
@@ -1731,6 +1743,14 @@ function setupEventListeners() {
     setInteractiveMode(false, !state.reassigningHitter);
   });
 
+  const updateAnalyseLabel = (ranges) => {
+    els.rerunDetectionLabel.textContent = ranges.length
+      ? `Analyse ${ranges.length} range${ranges.length === 1 ? "" : "s"}`
+      : "Analyse whole video";
+  };
+  mediaPlayer.onRangesChange(updateAnalyseLabel);
+  updateAnalyseLabel(mediaPlayer.getRanges());
+
   for (const btn of els.studioModeGroup.querySelectorAll("[data-session-mode]")) {
     btn.addEventListener("click", async () => {
       const mode = btn.getAttribute("data-session-mode");
@@ -1791,6 +1811,8 @@ function setupEventListeners() {
 
   els.rerunDetectionBtn.addEventListener("click", async () => {
     if (!state.session) return;
+    const ranges = mediaPlayer.getRanges();
+    if (!(await mediaPlayer.confirmWholeVideo())) return;
     setInteractiveMode(false, false);
     els.rerunDetectionBtn.disabled = true;
     els.exportStatus.classList.remove("is-error");
@@ -1798,7 +1820,7 @@ function setupEventListeners() {
     try {
       const updated = await apiPostJson(
         `/api/sessions/${encodeURIComponent(state.session.session_id)}/rerun`,
-        {}
+        ranges.length ? { ranges } : {}
       );
       applySession(updated, false);
       refreshSessionsDropdown();

@@ -59,6 +59,15 @@ function makeFakeElement(tag, { id = "", classes = [], attrs = {} } = {}) {
     dispatch(type, ev = {}) {
       for (const fn of listeners.get(type) || []) fn(ev);
     },
+    style: { setProperty(k, v) { this[k] = v; } },
+    setPointerCapture() {},
+    releasePointerCapture() {},
+    focus() { this.focused = true; },
+    replaceChildren(...kids) {
+      for (const c of this.children) c.parentNode = null;
+      this.children = [];
+      for (const c of kids) this.appendChild(c);
+    },
     appendChild(child) {
       if (child.parentNode) {
         child.parentNode.children = child.parentNode.children.filter((c) => c !== child);
@@ -135,6 +144,25 @@ function makeHarness() {
   const emptyState = makeFakeElement("div", { id: "emptyState" });
   const stageDropOverlay = makeFakeElement("div", { id: "stageDropOverlay", classes: ["hidden"] });
   const videoStage = makeFakeElement("div", { id: "videoStage" });
+  const rangeLayer = makeFakeElement("div", { id: "rangeLayer" });
+  rangeLayer.clientWidth = 1000;
+  const markInBtn = makeFakeElement("button", { id: "markInBtn" });
+  const markOutBtn = makeFakeElement("button", { id: "markOutBtn" });
+  const clearRangesBtn = makeFakeElement("button", { id: "clearRangesBtn" });
+  const rangeChips = makeFakeElement("ul", { id: "rangeChips" });
+  const rangeSummary = makeFakeElement("span", { id: "rangeSummary" });
+  const wholeDialog = makeFakeElement("dialog", { id: "analyseWholeDialog" });
+  wholeDialog.open = false;
+  wholeDialog.returnValue = "";
+  wholeDialog.showModalCalls = 0;
+  wholeDialog.showModal = () => { wholeDialog.open = true; wholeDialog.showModalCalls += 1; };
+  wholeDialog.close = (value) => {
+    if (value !== undefined) wholeDialog.returnValue = value;
+    wholeDialog.open = false;
+    wholeDialog.dispatch("close");
+  };
+  const wholeBody = makeFakeElement("p", { id: "analyseWholeBody" });
+  const byId = { analyseWholeDialog: wholeDialog, analyseWholeBody: wholeBody };
 
   const speed025 = makeFakeElement("button", { classes: ["speed-btn"], attrs: { "data-speed": "0.25", "aria-pressed": "false" } });
   const speed05 = makeFakeElement("button", { classes: ["speed-btn"], attrs: { "data-speed": "0.5", "aria-pressed": "false" } });
@@ -159,6 +187,12 @@ function makeHarness() {
     "#emptyState": emptyState,
     "#stageDropOverlay": stageDropOverlay,
     "#videoStage": videoStage,
+    "#rangeLayer": rangeLayer,
+    "#markInBtn": markInBtn,
+    "#markOutBtn": markOutBtn,
+    "#clearRangesBtn": clearRangesBtn,
+    "#rangeChips": rangeChips,
+    "#rangeSummary": rangeSummary,
   };
 
   const root = makeFakeElement("div", { id: "mediaPlayerRoot", classes: ["media-player"] });
@@ -187,6 +221,8 @@ function makeHarness() {
       return [];
     },
     setOpenDialog(d) { openDialog = d; },
+    createElement(tag) { return makeFakeElement(tag); },
+    getElementById(id) { return byId[id] || null; },
   };
 
   const rafQueue = [];
@@ -240,6 +276,15 @@ function makeHarness() {
     serveSlot,
     documentFake,
     rafQueue,
+    rangeLayer,
+    markInBtn,
+    markOutBtn,
+    clearRangesBtn,
+    rangeChips,
+    rangeSummary,
+    wholeDialog,
+    wholeBody,
+    VBallMediaPlayer: windowFake.VBallMediaPlayer,
   };
 }
 
@@ -481,4 +526,208 @@ test("loadSession resets seekSlider.value when switching videos with resetTime: 
   h.player.play();
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(h.video.paused, true);
+});
+
+function loadLong(h, extra = {}) {
+  h.player.loadSession({ session_id: "long", metadata: { fps: 10, duration_s: 100, width: 1280, height: 720 }, ...extra });
+}
+
+function plain(ranges) {
+  return JSON.parse(JSON.stringify(ranges));
+}
+
+function ev(extra = {}) {
+  return { pointerId: 1, preventDefault() {}, stopPropagation() {}, ...extra };
+}
+
+test("normalizeRanges clamps, merges, and drops short or reversed ranges", () => {
+  const { normalizeRanges } = makeHarness().VBallMediaPlayer;
+  assert.deepEqual(plain(normalizeRanges([], 120)), []);
+  assert.deepEqual(
+    plain(normalizeRanges([{ start_s: 50, end_s: 70 }, { start_s: -5, end_s: 10 }, { start_s: 65, end_s: 90 }, { start_s: 200, end_s: 300 }], 120)),
+    [{ start_s: 0, end_s: 10 }, { start_s: 50, end_s: 90 }]
+  );
+  assert.deepEqual(plain(normalizeRanges([{ start_s: 10, end_s: 10.5 }], 120)), []);
+  assert.deepEqual(plain(normalizeRanges([{ start_s: 30, end_s: 20 }], 120)), []);
+  assert.deepEqual(plain(normalizeRanges([{ start_s: 10, end_s: 20 }, { start_s: 0, end_s: 10 }], 120)), [{ start_s: 0, end_s: 20 }]);
+});
+
+test("markIn/markOut create ranges, merge overlaps, and notify once per change", () => {
+  const h = makeHarness();
+  loadLong(h);
+  let calls = 0;
+  h.player.onRangesChange(() => { calls += 1; });
+
+  h.player.markOut();
+  assert.deepEqual(plain(h.player.getRanges()), []);
+  assert.equal(calls, 0);
+
+  h.player.seekToTime(10);
+  h.player.markIn();
+  h.player.seekToTime(25);
+  h.player.markOut();
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 25 }]);
+  assert.equal(calls, 1);
+
+  h.player.seekToTime(40);
+  h.player.markIn();
+  h.player.seekToTime(20);
+  h.player.markOut();
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 40 }]);
+  assert.equal(calls, 2);
+
+  assert.equal(h.rangeLayer.children.length, 1);
+  assert.equal(h.rangeChips.children.length, 1);
+  assert.match(h.rangeSummary.textContent, /1 range/);
+
+  h.player.clearRanges();
+  assert.deepEqual(plain(h.player.getRanges()), []);
+  assert.equal(h.rangeLayer.children.length, 0);
+});
+
+test("buttons and I/O keys mark ranges; keys ignored in inputs", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.seekToTime(5);
+  h.markInBtn.dispatch("click");
+  h.player.seekToTime(15);
+  h.markOutBtn.dispatch("click");
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 5, end_s: 15 }]);
+
+  h.player.seekToTime(30);
+  h.documentFake.dispatch("keydown", ev({ code: "KeyI", target: { tagName: "INPUT" } }));
+  h.documentFake.dispatch("keydown", ev({ code: "KeyO", target: { tagName: "BODY" } }));
+  assert.equal(h.player.getRanges().length, 1);
+
+  h.documentFake.dispatch("keydown", ev({ code: "KeyI", target: { tagName: "BODY" } }));
+  h.player.seekToTime(45);
+  h.documentFake.dispatch("keydown", ev({ code: "KeyO", target: { tagName: "BODY" } }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 5, end_s: 15 }, { start_s: 30, end_s: 45 }]);
+
+  h.rangeChips.children[0].children[1].dispatch("click");
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 30, end_s: 45 }]);
+});
+
+test("dragging handles snaps to frames and keeps start before end", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 50 }]);
+  const band = h.rangeLayer.children[0];
+  const [startHandle, endHandle] = band.children;
+
+  startHandle.dispatch("pointerdown", ev({ clientX: 100 + 200 }));
+  startHandle.dispatch("pointermove", ev({ clientX: 100 + 203.4 }));
+  startHandle.dispatch("pointerup", ev({ clientX: 100 + 203.4 }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 20.3, end_s: 50 }]);
+
+  const [s2] = h.rangeLayer.children[0].children;
+  s2.dispatch("pointerdown", ev({ clientX: 100 + 203 }));
+  s2.dispatch("pointermove", ev({ clientX: 100 + 900 }));
+  s2.dispatch("pointerup", ev({ clientX: 100 + 900 }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 49, end_s: 50 }]);
+  assert.ok(endHandle);
+});
+
+test("dragging a band body moves both ends within the video", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 30 }]);
+  const band = h.rangeLayer.children[0];
+  band.dispatch("pointerdown", ev({ clientX: 100 + 200 }));
+  band.dispatch("pointermove", ev({ clientX: 100 + 300 }));
+  band.dispatch("pointerup", ev({ clientX: 100 + 300 }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 20, end_s: 40 }]);
+
+  const band2 = h.rangeLayer.children[0];
+  band2.dispatch("pointerdown", ev({ clientX: 100 + 300 }));
+  band2.dispatch("pointermove", ev({ clientX: 100 + 2000 }));
+  band2.dispatch("pointerup", ev({ clientX: 100 + 2000 }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 80, end_s: 100 }]);
+});
+
+test("handle keyboard nudges by a frame or a second and exposes slider aria", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 50 }]);
+  let [startHandle] = h.rangeLayer.children[0].children;
+  assert.equal(startHandle.getAttribute("role"), "slider");
+  assert.equal(startHandle.getAttribute("aria-valuenow"), "10");
+
+  startHandle.dispatch("keydown", ev({ code: "ArrowRight" }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10.1, end_s: 50 }]);
+  [startHandle] = h.rangeLayer.children[0].children;
+  startHandle.dispatch("keydown", ev({ code: "ArrowLeft", shiftKey: true }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 9.1, end_s: 50 }]);
+});
+
+test("handle keyboard merge keeps focus on the merged range", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 20 }, { start_s: 21, end_s: 30 }, { start_s: 40, end_s: 50 }]);
+  const [bStart] = h.rangeLayer.children[1].children;
+  bStart.dispatch("keydown", ev({ code: "ArrowLeft", shiftKey: true }));
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 30 }, { start_s: 40, end_s: 50 }]);
+  assert.equal(h.rangeLayer.children[0].children[0].focused, true);
+  assert.notEqual(h.rangeLayer.children[1].children[0].focused, true);
+});
+
+test("markOut stretches a sub-second range to the minimum length", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.seekToTime(10);
+  h.player.markIn();
+  h.player.seekToTime(10.3);
+  h.player.markOut();
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 11 }]);
+
+  h.player.seekToTime(99.8);
+  h.player.markIn();
+  h.player.markOut();
+  assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 10, end_s: 11 }, { start_s: 99, end_s: 100 }]);
+});
+
+test("loadSession clears ranges for a new video, keeps them for the same one, and reads analysed ranges", () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 50 }]);
+  loadLong(h, { analysed_ranges: [[0, 20]] });
+  assert.equal(h.player.getRanges().length, 1);
+  assert.deepEqual(plain(h.player.getAnalysedRanges()), [{ start_s: 0, end_s: 20 }]);
+
+  h.player.loadSession({ session_id: "other", metadata: { fps: 10, duration_s: 100 } });
+  assert.deepEqual(plain(h.player.getRanges()), []);
+  assert.deepEqual(plain(h.player.getAnalysedRanges()), []);
+});
+
+test("confirmWholeVideo skips the dialog when ranges exist or the video is short", async () => {
+  const h = makeHarness();
+  loadLong(h);
+  h.player.setRanges([{ start_s: 10, end_s: 20 }]);
+  assert.equal(await h.player.confirmWholeVideo(), true);
+  h.player.loadSession({ session_id: "short", metadata: { fps: 10, duration_s: 60 } });
+  assert.equal(await h.player.confirmWholeVideo(), true);
+  assert.equal(h.wholeDialog.showModalCalls, 0);
+});
+
+test("confirmWholeVideo opens the dialog for long videos and resolves by button", async () => {
+  const h = makeHarness();
+  h.player.loadSession({ session_id: "long", metadata: { fps: 10, duration_s: 600 } });
+
+  const confirmed = h.player.confirmWholeVideo();
+  assert.equal(h.wholeDialog.showModalCalls, 1);
+  assert.match(h.wholeBody.textContent, /10m 0s/);
+  h.wholeDialog.close("confirm");
+  assert.equal(await confirmed, true);
+
+  const cancelled = h.player.confirmWholeVideo();
+  h.wholeDialog.close("cancel");
+  assert.equal(await cancelled, false);
+
+  const escaped = h.player.confirmWholeVideo();
+  h.wholeDialog.close();
+  assert.equal(await escaped, false);
+
+  const backdrop = h.player.confirmWholeVideo();
+  h.wholeDialog.dispatch("click", { target: h.wholeDialog });
+  assert.equal(await backdrop, false);
 });
