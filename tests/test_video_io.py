@@ -14,6 +14,7 @@ from vball_analyser.video_io import (
     extract_keyframe_jpeg,
     iter_video_frame_batches,
     iter_video_frames,
+    normalize_ranges,
     parse_byte_range,
     probe_video,
     should_use_nvdec,
@@ -189,3 +190,40 @@ def test_iter_video_frame_batches_propagates_producer_exception(
     monkeypatch.setattr(video_io, "iter_video_frames", _boom)
     with pytest.raises(ValueError, match="decoder boom"):
         list(iter_video_frame_batches(clip_path, batch_size=2))
+
+
+@pytest.mark.parametrize("ranges", [None, []])
+def test_normalize_ranges_empty_means_full_video(ranges) -> None:
+    assert normalize_ranges(ranges, 120.0) == [(0.0, 120.0)]
+
+
+def test_normalize_ranges_clamps_merges_and_drops_outside() -> None:
+    got = normalize_ranges([(50, 70), (-5, 10), (65, 90), (200, 300)], 120.0)
+    assert got == [(0.0, 10.0), (50.0, 90.0)]
+
+
+def test_normalize_ranges_drops_short_and_reversed() -> None:
+    assert normalize_ranges([(10, 10.5)], 120.0) == []
+    assert normalize_ranges([(30, 20)], 120.0) == []
+
+
+def test_normalize_ranges_merges_touching() -> None:
+    assert normalize_ranges([(10, 20), (0, 10)], 120.0) == [(0.0, 20.0)]
+
+
+def test_analysis_session_without_analysed_ranges_loads() -> None:
+    from vball_analyser.models import AnalysisSession, TimeRange
+
+    sess = AnalysisSession.model_validate(
+        {
+            "session_id": "abc",
+            "filename": "a.mp4",
+            "created_at": "2026-11-30T00:00:00+00:00",
+            "status": "ready",
+            "metadata": {"width": 1, "height": 1, "fps": 30.0, "frame_count": 30, "duration_s": 1.0, "codec": "h264"},
+            "calibration": {"left_point": {"x": 0, "y": 0}, "right_point": {"x": 1, "y": 0}},
+        }
+    )
+    assert sess.analysed_ranges is None
+    with pytest.raises(ValueError):
+        TimeRange(start_s=-1.0, end_s=5.0)

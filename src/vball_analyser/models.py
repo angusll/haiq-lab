@@ -120,6 +120,11 @@ class VideoMetadata(BaseModel):
     codec: str
 
 
+class TimeRange(BaseModel):
+    start_s: float = Field(ge=0.0)
+    end_s: float = Field(gt=0.0)
+
+
 class AnalysisSession(BaseModel):
     session_id: str
     filename: str
@@ -130,6 +135,7 @@ class AnalysisSession(BaseModel):
     metadata: VideoMetadata
     calibration: NetCalibration
     plays: list[PlayAnalysis] = Field(default_factory=list)
+    analysed_ranges: list[tuple[float, float]] | None = None
 
 
 class CourtCalibration(BaseModel):
