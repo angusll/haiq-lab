@@ -101,3 +101,63 @@ def test_studio_and_serve_send_ranges_behind_whole_video_confirm() -> None:
     assert "getRanges()" in serve_js
     assert "confirmWholeVideo()" in serve_js
     assert "ranges" in serve_js[serve_js.index("/auto-detect") :][:400]
+
+
+def test_serve_vulnerability_ui_dom_and_node_unit_tests(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    with client:
+        html = client.get("/").text
+    for dom_id in (
+        "serveSessionModeGroup",
+        "selectedSlotLabel",
+        "passerRosterSection",
+        "passerRosterChips",
+        "addPasserForm",
+        "newPasserInput",
+        "receiveTeamSplits",
+        "receiveGroupTitle",
+    ):
+        assert f'id="{dom_id}"' in html, f"Missing Serve-Receive DOM element: {dom_id}"
+    assert 'data-serve-session-mode="drill"' in html
+    assert 'data-serve-session-mode="match"' in html
+
+    unit = subprocess.run(
+        ["node", "--test", str(PROJECT_ROOT / "tests" / "test_serve_vulnerability_ui.mjs")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert unit.returncode == 0, f"node --test failed:\n{unit.stdout}\n{unit.stderr}"
+
+
+def test_studio_analytics_ui_dom_and_node_unit_tests(tmp_path: Path) -> None:
+    client = _make_client(tmp_path)
+    with client:
+        html = client.get("/").text
+    for dom_id in (
+        "studioModeGroup",
+        "swapPlaySideBtn",
+        "playTeamFilterGroup",
+        "studioSidebarViewGroup",
+        "sessionSummaryContainer",
+        "loadSessionModeSelect",
+    ):
+        assert f'id="{dom_id}"' in html, f"Missing Studio analytics DOM element: {dom_id}"
+    for attr in (
+        'data-session-mode="drill"',
+        'data-session-mode="match"',
+        'data-team-filter="all"',
+        'data-team-filter="ours"',
+        'data-team-filter="opponent"',
+        'data-sidebar-view="play"',
+        'data-sidebar-view="session"',
+    ):
+        assert attr in html, f"Missing Studio analytics control: {attr}"
+
+    unit = subprocess.run(
+        ["node", "--test", str(PROJECT_ROOT / "tests" / "test_studio_analytics_ui.mjs")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert unit.returncode == 0, f"node --test failed:\n{unit.stdout}\n{unit.stderr}"
