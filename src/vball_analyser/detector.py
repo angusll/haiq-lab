@@ -27,6 +27,7 @@ from vball_analyser.calibration import classify_attack_zone, tape_y_at
 from vball_analyser.config import DEFAULT_CONFIG
 from vball_analyser.models import (
     BallDetection,
+    CameraCalibration,
     NetCalibration,
     PlayAnalysis,
     PlayerTrack,
@@ -914,9 +915,12 @@ def _build_play_from_window_data(
     session_mode: Literal["drill", "match"] = "drill",
     override_hitter_track_id: int | None = None,
     override_team_side: Literal["ours", "opponent"] | None = None,
+    camera_cal: CameraCalibration | None = None,
 ) -> PlayAnalysis:
     """Fit the set arc, analyse mechanics/side, and write keyframe thumbnails for already-detected window data."""
     play_id = f"play_{play_index:02d}_{uuid.uuid4().hex[:6]}"
+    if camera_cal is not None and camera_cal.is_calibrated:
+        tracks = classify_court_sides(tracks, calibration, camera_cal=camera_cal)
 
     # Candidate airborne attacker wrist points near net tape to guide set-arc selection
     cand_contacts = build_contact_candidates(tracks, calibration)
@@ -927,6 +931,7 @@ def _build_play_from_window_data(
         fps=metadata.fps,
         frame_height=metadata.height,
         candidate_contact_frames=cand_contacts,
+        camera_cal=camera_cal,
     )
 
     team_side, system_state, pin_distance_m, setter_id, hitter_id, hitter_metrics, block_summary, keyframes = (
@@ -939,17 +944,27 @@ def _build_play_from_window_data(
             session_mode=session_mode,
             override_hitter_track_id=override_hitter_track_id,
             override_team_side=override_team_side,
+            camera_cal=camera_cal,
         )
     )
 
     # Classify attack zone from contact point or hitter position (mirrored for opponent plays)
     if hitter_metrics is not None and hitter_metrics.contact_point is not None:
         zone_x = hitter_metrics.contact_point.x
+        zone_y: float | None = hitter_metrics.contact_point.y
     elif set_traj is not None and set_traj.arc_points:
         zone_x = set_traj.arc_points[-1].x
+        zone_y = set_traj.arc_points[-1].y
     else:
         zone_x = 0.5 * (calibration.left_point.x + calibration.right_point.x)
-    attack_zone = classify_attack_zone(calibration, zone_x, team_side=team_side)
+        zone_y = None
+    attack_zone = classify_attack_zone(
+        calibration,
+        zone_x,
+        team_side=team_side,
+        y=zone_y,
+        camera_cal=camera_cal,
+    )
 
     # Extract keyframe JPEG thumbnails directly from already-decoded frames (avoiding 3 video re-opens)
     thumbs_dir = session_dir / "thumbnails"
@@ -1011,6 +1026,7 @@ def analyse_play_window(
     override_hitter_track_id: int | None = None,
     session_mode: Literal["drill", "match"] = "drill",
     override_team_side: Literal["ours", "opponent"] | None = None,
+    camera_cal: CameraCalibration | None = None,
 ) -> tuple[PlayAnalysis, list[BallDetection]]:
     """Run Pass 2 high-FPS pose + ball analysis for a single play window."""
     frames, ball_dets, tracks = _decode_and_detect(video_path, start_s, end_s, calibration, predictor)
@@ -1028,6 +1044,7 @@ def analyse_play_window(
         session_mode=session_mode,
         override_hitter_track_id=override_hitter_track_id,
         override_team_side=override_team_side,
+        camera_cal=camera_cal,
     )
     return play, ball_dets
 
@@ -1042,6 +1059,7 @@ def analyse_play_windows_shared(
     *,
     session_mode: Literal["drill", "match"] = "drill",
     on_play_ready: Callable[[int, int, PlayAnalysis, list[BallDetection]], None] | None = None,
+    camera_cal: CameraCalibration | None = None,
 ) -> list[tuple[PlayAnalysis, list[BallDetection]]]:
     """Analyse play windows, running Pass-2 detection once per merged span of overlapping/adjacent windows."""
     # Merge windows overlapping or within 0.5s into one decode span (capped at 25s to bound RAM)
@@ -1078,7 +1096,7 @@ def analyse_play_windows_shared(
                 for t in tracks
                 if (pfs := [pf for pf in t.frames if pf.frame_idx in idx_set])
             ]
-            w_tracks = classify_court_sides(sliced, calibration)
+            w_tracks = classify_court_sides(sliced, calibration, camera_cal=camera_cal)
             play = _build_play_from_window_data(
                 video_path,
                 len(results) + 1,
@@ -1091,6 +1109,7 @@ def analyse_play_windows_shared(
                 metadata,
                 session_dir,
                 session_mode=session_mode,
+                camera_cal=camera_cal,
             )
             if total > 1 and play.set_trajectory is None:
                 activity = max((_jump_impulse_px(t) for t in w_tracks), default=0.0)

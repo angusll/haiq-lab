@@ -703,3 +703,47 @@ def test_legacy_session_json_without_camera_calibration_loads_cleanly(tmp_path: 
 
     loaded = store.load_session(sid)
     assert loaded.camera_calibration is None
+
+
+def test_detector_passes_camera_cal_to_play_analysis(
+    synthetic_clip: tuple[Path, dict], tmp_path: Path
+) -> None:
+    from vball_analyser.camera_calibration import solve_camera_calibration
+
+    clip_path, _gt = synthetic_clip
+    meta = probe_video(clip_path)
+    frames = [bgr for _i, _t, bgr in iter_video_frames(clip_path, sample_fps=4.0)]
+    cal = auto_detect_net_tape(frames)
+    landmarks = _make_synthetic_landmarks(
+        meta.width,
+        meta.height,
+        cam_pos=(4.5, 11.0, 3.3),
+        look_at=(4.5, 0.0, 1.2),
+        f_px=1100.0,
+        net_height_m=2.43,
+    )
+    cam_cal = solve_camera_calibration(landmarks, meta.width, meta.height, net_height_m=2.43)
+    predictor = SyntheticColorPredictor()
+
+    play_2d, _ = analyse_play_window(
+        clip_path, 1, 0.0, meta.duration_s, cal, predictor, meta, tmp_path / "s2d"
+    )
+    play_3d, _ = analyse_play_window(
+        clip_path, 1, 0.0, meta.duration_s, cal, predictor, meta, tmp_path / "s3d", camera_cal=cam_cal
+    )
+    assert play_3d.set_trajectory is not None and play_2d.set_trajectory is not None
+    assert play_3d.set_trajectory.peak_height_cm is not None
+    assert play_3d.set_trajectory.peak_height_cm != play_2d.set_trajectory.peak_height_cm
+
+    shared = analyse_play_windows_shared(
+        clip_path,
+        [(0.0, meta.duration_s)],
+        cal,
+        predictor,
+        meta,
+        tmp_path / "shared",
+        camera_cal=cam_cal,
+    )
+    assert len(shared) == 1
+    assert shared[0][0].set_trajectory is not None
+    assert shared[0][0].set_trajectory.peak_height_cm == play_3d.set_trajectory.peak_height_cm
