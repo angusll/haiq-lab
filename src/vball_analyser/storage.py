@@ -27,6 +27,7 @@ from vball_analyser.models import (
     PlayAnalysis,
     Point2D,
 )
+from vball_analyser.setter import detect_setter_touches
 from vball_analyser.trajectory import fit_setting_path
 from vball_analyser.video_io import extract_keyframe_jpeg
 
@@ -225,6 +226,10 @@ class SessionStore:
                     frame_height=session.metadata.height,
                     candidate_contact_frames=build_contact_candidates(play.tracks, cal),
                     camera_cal=cam_cal,
+                    setter_touches=[
+                        (t.ball.frame_idx, Point2D(x=t.ball.x, y=t.ball.y))
+                        for t in detect_setter_touches(ball_dets, play.tracks, cal)
+                    ],
                 )
             elif play.set_trajectory is not None:
                 px, cm = height_above_tape(
@@ -253,6 +258,9 @@ class SessionStore:
         override_team_side: str | None,
     ) -> None:
         """Re-run cached side/mechanics analysis for one play; extract changed keyframe JPEGs when video exists."""
+        setter_touches = detect_setter_touches(
+            self.load_play_ball_cache(session.session_id, play.play_id), play.tracks, session.calibration
+        )
 
         def _run(hitter_override: int | None):  # noqa: ANN202
             return analyse_play_full(
@@ -265,6 +273,7 @@ class SessionStore:
                 override_hitter_track_id=hitter_override,
                 override_team_side=override_team_side,
                 camera_cal=session.camera_calibration,
+                setter_touches=setter_touches,
             )
 
         result = _run(override_hitter_track_id)

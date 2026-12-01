@@ -31,6 +31,7 @@ from vball_analyser.serve_geometry import (
     score_receive,
     slot_names_for_count,
 )
+from vball_analyser.setter import find_setter_touch, nearest_pose_frame, select_ball_series
 from vball_analyser.video_io import iter_video_frame_batches, iter_video_frames, should_use_nvdec
 
 REFRACTORY_GAP_S = 2.5
@@ -41,8 +42,6 @@ MIN_DESCENT_DURATION_S = 0.20
 PRE_SERVE_OFFSET_S = 1.40
 PRE_SERVE_MAX_DELTA_S = 0.35
 MIN_MOVE_LOOKBACK_S = 0.45
-POST_PASS_MAX_DURATION_S = 2.6
-MIN_PASS_FLIGHT_S = 0.25
 PASSER_MATCH_MAX_DIST_M = 2.5
 
 
@@ -147,77 +146,6 @@ def _proxy_net_calibration(cal: CourtCalibration) -> NetCalibration:
     )
 
 
-def _filter_stationary_background(detections: list[BallDetection]) -> list[BallDetection]:
-    """Drop repeated static background false positives (e.g. gym lights/clocks stuck within <=8px)."""
-    if len(detections) < 10:
-        return detections
-
-    clusters: list[list[BallDetection]] = []
-    anchors: list[tuple[float, float]] = []
-    for d in detections:
-        if d.conf < 0.16:
-            continue
-        placed = False
-        for idx, (ax, ay) in enumerate(anchors):
-            if math.hypot(d.x - ax, d.y - ay) <= 8.0:
-                clusters[idx].append(d)
-                placed = True
-                break
-        if not placed:
-            anchors.append((d.x, d.y))
-            clusters.append([d])
-
-    static_anchors: list[tuple[float, float]] = []
-    for anchor, members in zip(anchors, clusters):
-        if len(members) < 10:
-            continue
-        times = [m.timestamp_s for m in members]
-        if (max(times) - min(times)) >= 0.8:
-            static_anchors.append(anchor)
-
-    if not static_anchors:
-        return detections
-
-    return [
-        d
-        for d in detections
-        if not any(math.hypot(d.x - ax, d.y - ay) <= 8.0 for ax, ay in static_anchors)
-    ]
-
-
-def _select_best_ball_series(detections: list[BallDetection]) -> list[BallDetection]:
-    """Pick highest-confidence ball per frame, dropping static background FPs and isolated teleport outliers."""
-    filtered = _filter_stationary_background(detections)
-    by_frame: dict[int, BallDetection] = {}
-    for d in filtered:
-        if d.conf < 0.16:
-            continue
-        prev = by_frame.get(d.frame_idx)
-        if prev is None or d.conf > prev.conf:
-            by_frame[d.frame_idx] = d
-
-    ordered = [by_frame[k] for k in sorted(by_frame)]
-    if len(ordered) < 3:
-        return ordered
-
-    cleaned: list[BallDetection] = []
-    for i, cur in enumerate(ordered):
-        if not cleaned:
-            cleaned.append(cur)
-            continue
-        prev = cleaned[-1]
-        dt = max(1e-3, cur.timestamp_s - prev.timestamp_s)
-        dist = math.hypot(cur.x - prev.x, cur.y - prev.y)
-        # Allow fast serves (~180 px per 1/30s frame), reject wild single-frame noise jumps
-        if dist <= max(180.0, 2200.0 * dt):
-            cleaned.append(cur)
-        elif i + 1 < len(ordered):
-            nxt = ordered[i + 1]
-            if math.hypot(cur.x - nxt.x, cur.y - nxt.y) <= 140.0:
-                cleaned.append(cur)
-    return cleaned
-
-
 def _find_serve_landing_balls(
     series: list[BallDetection],
     net_center_y: float,
@@ -303,15 +231,6 @@ def _find_serve_landing_balls(
     return landings
 
 
-def _nearest_pose_frame(track: PlayerTrack, target_t: float, max_delta_s: float = 0.25) -> PoseFrame | None:
-    best: PoseFrame | None = None
-    best_dt = max_delta_s + 1e-6
-    for fr in track.frames:
-        dt = abs(fr.timestamp_s - target_t)
-        if dt < best_dt:
-            best_dt = dt
-            best = fr
-    return best
 
 
 def _pre_serve_floor_point(
@@ -398,7 +317,7 @@ def _match_receiving_passer(
     for tr in tracks:
         if tr.court_side != "attacking":
             continue
-        fr = _nearest_pose_frame(tr, ball.timestamp_s, max_delta_s=0.18)
+        fr = nearest_pose_frame(tr, ball.timestamp_s, max_delta_s=0.18)
         if fr is None:
             continue
         fx, fy = extract_foot_point(fr)
@@ -438,44 +357,6 @@ def _match_passer_label(
     return best_label
 
 
-def _upper_body_contact_point(frame: PoseFrame) -> tuple[float, float]:
-    """Return wrist midpoint (COCO 9/10 when conf >= 0.30) or upper-half bbox center."""
-    kps = frame.keypoints
-    if len(kps) > 10:
-        lw = kps[9]
-        rw = kps[10]
-        if lw[2] >= 0.30 and rw[2] >= 0.30:
-            return (0.5 * (lw[0] + rw[0]), 0.5 * (lw[1] + rw[1]))
-        if lw[2] >= 0.30:
-            return (float(lw[0]), float(lw[1]))
-        if rw[2] >= 0.30:
-            return (float(rw[0]), float(rw[1]))
-    x1, y1, x2, y2 = frame.bbox
-    return (0.5 * (x1 + x2), y1 + 0.25 * (y2 - y1))
-
-
-def _is_trajectory_inflection(post_balls: list[BallDetection], idx: int) -> bool:
-    """Return True if ball trajectory inflects (vertical direction flip or sharp velocity change) at idx."""
-    if idx <= 0 or idx >= len(post_balls) - 1:
-        return False
-    prev_b = post_balls[idx - 1]
-    cur_b = post_balls[idx]
-    next_b = post_balls[idx + 1]
-    dt1 = max(1e-3, cur_b.timestamp_s - prev_b.timestamp_s)
-    dt2 = max(1e-3, next_b.timestamp_s - cur_b.timestamp_s)
-    vy1 = (cur_b.y - prev_b.y) / dt1
-    vy2 = (next_b.y - cur_b.y) / dt2
-    vx1 = (cur_b.x - prev_b.x) / dt1
-    vx2 = (next_b.x - cur_b.x) / dt2
-    if vy1 > 10.0 and vy2 < -10.0:
-        return True
-    if (vy1 - vy2) > 60.0:
-        return True
-    if vx1 * vx2 < -400.0:
-        return True
-    return False
-
-
 def _trace_pass_to_setter(
     series: list[BallDetection],
     tracks: list[PlayerTrack],
@@ -486,128 +367,28 @@ def _trace_pass_to_setter(
     *,
     net_cal: NetCalibration | None = None,
 ) -> tuple[float, float, float, int] | None:
-    """Trace post-reception ball to the contacting near-side setter and project setter feet to court meters.
+    def _on_near_court(fr: PoseFrame) -> bool:
+        fx, fy = extract_foot_point(fr)
+        pt = _project_floor_point(H, fx, fy)
+        return pt is not None and -1.5 <= pt[0] <= 10.5 and -0.3 <= pt[1] <= 10.5
 
-    Returns (pass_x_m, pass_y_m, pass_timestamp_s, pass_frame_idx) or None if unplayable/overpass.
-    """
-    post_balls = [
-        b
-        for b in series
-        if land_ball.timestamp_s < b.timestamp_s <= land_ball.timestamp_s + POST_PASS_MAX_DURATION_S
-    ]
-    if not post_balls:
-        return None
-
-    went_above_net = any(
-        b.y < (tape_y_at(net_cal, b.x) if net_cal is not None else net_tape_y) - 10.0
-        for b in post_balls
+    touch = find_setter_touch(
+        series,
+        tracks,
+        land_ball,
+        receiver_track_id,
+        "attacking",
+        net_tape_y,
+        accept_frame=_on_near_court,
+        net_cal=net_cal,
     )
-    min_contact_t = land_ball.timestamp_s + MIN_PASS_FLIGHT_S
-
-    # Find the pass apex (highest point = minimum y) in the initial flight so we ignore
-    # mid-flight rising frames where the ball visually passes near another passer/bystander.
-    apex_search = [b for b in post_balls if b.timestamp_s <= land_ball.timestamp_s + 1.8]
-    apex_ball = min(apex_search, key=lambda b: b.y) if apex_search else post_balls[0]
-    has_clear_arc = apex_ball.y < land_ball.y - 30.0
-    apex_t = apex_ball.timestamp_s
-
-    # Candidate tuple: (ball, track_id, cx, cy, upper_dist, is_inflection)
-    other_candidates: list[tuple[BallDetection, int, float, float, float, bool]] = []
-    same_candidates: list[tuple[BallDetection, int, float, float, float, bool]] = []
-    first_blocker_t: float | None = None
-
-    for idx, b in enumerate(post_balls):
-        if b.timestamp_s < min_contact_t:
-            continue
-
-        inflection = _is_trajectory_inflection(post_balls, idx)
-        vy_in = 0.0
-        if idx > 0:
-            prev_b = post_balls[idx - 1]
-            dt_prev = max(1e-3, b.timestamp_s - prev_b.timestamp_s)
-            vy_in = (b.y - prev_b.y) / dt_prev
-
-        # Skip frames while the pass is still rising toward its apex
-        if has_clear_arc and b.timestamp_s < apex_t and not inflection:
-            continue
-        if vy_in < -40.0 and not inflection:
-            continue
-
-        for tr in tracks:
-            fr = _nearest_pose_frame(tr, b.timestamp_s, max_delta_s=0.18)
-            if fr is None:
-                continue
-
-            if tr.court_side == "blocking":
-                if went_above_net and first_blocker_t is None and (inflection or vy_in >= -10.0):
-                    bx1, by1, bx2, by2 = fr.bbox
-                    bpad = 22.0
-                    bdx = max(bx1 - bpad - b.x, 0.0, b.x - (bx2 + bpad))
-                    bdy = max(by1 - bpad - b.y, 0.0, b.y - (by2 + bpad))
-                    bbox_dist = math.hypot(bdx, bdy)
-                    if bbox_dist <= 28.0:
-                        first_blocker_t = b.timestamp_s
-                continue
-
-            if tr.court_side != "attacking":
-                continue
-
-            fx, fy = extract_foot_point(fr)
-            pt = _project_floor_point(H, fx, fy)
-            if pt is None:
-                continue
-            cx, cy = pt
-            if not (-1.5 <= cx <= 10.5 and -0.3 <= cy <= 10.5):
-                continue
-
-            x1, y1, x2, y2 = fr.bbox
-            pad = 25.0
-            dx = max(x1 - pad - b.x, 0.0, b.x - (x2 + pad))
-            dy = max(y1 - pad - b.y, 0.0, b.y - (y2 + pad))
-            box_dist = math.hypot(dx, dy)
-            ux, uy = _upper_body_contact_point(fr)
-            upper_dist = math.hypot(b.x - ux, b.y - uy)
-            if box_dist <= 35.0 or upper_dist <= 85.0:
-                cand = (b, tr.track_id, cx, cy, upper_dist, inflection)
-                if tr.track_id != receiver_track_id:
-                    other_candidates.append(cand)
-                else:
-                    same_candidates.append(cand)
-
-    pool: list[tuple[BallDetection, int, float, float, float, bool]]
-    if other_candidates:
-        pool = other_candidates
-    elif same_candidates:
-        valid_same: list[tuple[BallDetection, int, float, float, float, bool]] = []
-        for cand in same_candidates:
-            earlier = [pb for pb in post_balls if pb.timestamp_s < cand[0].timestamp_s]
-            if not earlier:
-                continue
-            min_y = min(pb.y for pb in earlier)
-            if min_y < land_ball.y - 25.0 and cand[0].y >= min_y + 15.0:
-                valid_same.append(cand)
-        if not valid_same:
-            return None
-        pool = valid_same
-    else:
+    if touch is None:
         return None
-
-    first_setter_t = pool[0][0].timestamp_s
-    # Overpass: ball rose above the net tape and contacted a far-side blocker before any near-side setter
-    if went_above_net and first_blocker_t is not None and first_blocker_t < first_setter_t - 0.10:
+    pt = _project_floor_point(H, *extract_foot_point(touch.frame))
+    if pt is None:
         return None
-
-    # Identify the first contacted setter track
-    first_frame_cands = [c for c in pool if c[0].frame_idx == pool[0][0].frame_idx]
-    setter_tid = min(first_frame_cands, key=lambda c: c[4])[1]
-
-    # Pick the best contact frame within the initial contact window for that setter
-    window_cands = [
-        c for c in pool if c[1] == setter_tid and c[0].timestamp_s <= first_setter_t + 0.55
-    ]
-    best = min(window_cands, key=lambda c: c[4] - (35.0 if c[5] else 0.0))
-    best_ball, _tid, pass_x_m, pass_y_m, _udist, _infl = best
-    return (pass_x_m, pass_y_m, round(best_ball.timestamp_s, 3), best_ball.frame_idx)
+    pass_x_m, pass_y_m = pt
+    return (pass_x_m, pass_y_m, round(touch.ball.timestamp_s, 3), touch.ball.frame_idx)
 
 
 def _extract_candidate_windows(
@@ -639,7 +420,7 @@ def _extract_candidate_windows(
         ):
             b_chunk, _ = predictor.scan_coarse(batch, net_cal)
             coarse_balls.extend(b_chunk)
-        series = _select_best_ball_series(coarse_balls)
+        series = select_ball_series(coarse_balls)
         landings = _find_serve_landing_balls(
             series,
             net_center_y=net_center_y,
@@ -727,7 +508,7 @@ def detect_serve_events(
             tracks = predictor.track_poses(frames, net_cal)
         if norm_cal.method == "camera_3d" or norm_cal.floor_homography is not None:
             tracks = _reclassify_tracks_with_homography(tracks, H)
-        series = _select_best_ball_series(balls)
+        series = select_ball_series(balls)
         landings = _find_serve_landing_balls(
             series,
             net_center_y=net_center_y,

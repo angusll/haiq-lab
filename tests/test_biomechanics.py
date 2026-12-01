@@ -83,7 +83,7 @@ def test_role_isolation_hitter_swap_and_blocker_seam() -> None:
 
     for f in range(10, 51):
         # Setter on Zone 2/3 near side
-        setter_frames.append(_make_coco_frame(f, fps, 790.0, 455.0, 535.0))
+        setter_frames.append(_make_coco_frame(f, fps, 790.0, 510.0, 590.0))
         # Idle back-row passer near baseline
         passer_frames.append(_make_coco_frame(f, fps, 960.0, 595.0, 680.0))
 
@@ -91,11 +91,11 @@ def test_role_isolation_hitter_swap_and_blocker_seam() -> None:
         dt = abs(f - 40) / fps
         h_jump = 90.0 * max(0.0, 1.0 - (dt / 0.4) ** 2)
         elb_ang = 85.0 if 30 <= f <= 35 else (168.0 if 38 <= f <= 42 else 120.0)
-        hitter_frames.append(_make_coco_frame(f, fps, 340.0, 485.0 - h_jump, 565.0 - h_jump, elbow_angle_deg=elb_ang))
+        hitter_frames.append(_make_coco_frame(f, fps, 340.0, 505.0 - h_jump, 585.0 - h_jump, elbow_angle_deg=elb_ang))
 
         # Middle decoy jumper also jumps simultaneously
         d_jump = 85.0 * max(0.0, 1.0 - (dt / 0.4) ** 2)
-        decoy_frames.append(_make_coco_frame(f, fps, 600.0, 480.0 - d_jump, 560.0 - d_jump, elbow_angle_deg=140.0))
+        decoy_frames.append(_make_coco_frame(f, fps, 600.0, 505.0 - d_jump, 585.0 - d_jump, elbow_angle_deg=140.0))
 
         # Two blockers across the net with open seam (~55px gap)
         b_jump = 55.0 * max(0.0, 1.0 - (dt / 0.35) ** 2)
@@ -162,6 +162,33 @@ def test_role_isolation_hitter_swap_and_blocker_seam() -> None:
     assert swapped_metrics.arm_extension_deg == pytest.approx(140.0, abs=3.0)
 
 
+def test_classify_court_sides_splits_players_standing_at_the_net_by_net_floor_line() -> None:
+    fps = 30.0
+    cal = NetCalibration(left_point=Point2D(x=246.0, y=200.0), right_point=Point2D(x=905.0, y=204.0), is_manual=True)
+
+    def _standing(track_id: int, hip_x: float, ankle_y: float, scale: float) -> PlayerTrack:
+        frames = [_make_coco_frame(f, fps, hip_x, ankle_y - 70.0 * scale, ankle_y, scale=scale) for f in range(10, 30)]
+        return PlayerTrack(track_id=track_id, court_side="attacking", frames=frames)
+
+    tracks = [
+        _standing(1, 400.0, 375.0, 0.95),
+        _standing(2, 650.0, 377.0, 0.95),
+        _standing(3, 470.0, 360.0, 0.80),
+        _standing(4, 450.0, 389.0, 1.0),
+        _standing(5, 600.0, 400.0, 1.05),
+        _standing(6, 480.0, 455.0, 1.4),
+    ]
+    side_by_id = {t.track_id: t.court_side for t in classify_court_sides(tracks, cal)}
+    assert side_by_id == {
+        1: "blocking",
+        2: "blocking",
+        3: "blocking",
+        4: "attacking",
+        5: "attacking",
+        6: "attacking",
+    }
+
+
 def _make_block_frame(
     frame_idx: int,
     fps: float,
@@ -200,7 +227,7 @@ def _near_hitter_track(fps: float) -> PlayerTrack:
     for f in range(10, 51):
         h = _jump(f, 90.0)
         elb = 85.0 if 30 <= f <= 35 else (168.0 if 38 <= f <= 42 else 120.0)
-        frames.append(_make_coco_frame(f, fps, 340.0, 485.0 - h, 565.0 - h, elbow_angle_deg=elb))
+        frames.append(_make_coco_frame(f, fps, 340.0, 505.0 - h, 585.0 - h, elbow_angle_deg=elb))
     return PlayerTrack(track_id=2, court_side="attacking", frames=frames)
 
 
@@ -223,7 +250,7 @@ def _near_traj(fps: float, release_x: float = 790.0, release_y: float = 350.0) -
 
 
 def _near_setter_track(fps: float) -> PlayerTrack:
-    frames = [_make_coco_frame(f, fps, 790.0, 455.0, 535.0) for f in range(10, 51)]
+    frames = [_make_coco_frame(f, fps, 790.0, 510.0, 590.0) for f in range(10, 51)]
     return PlayerTrack(track_id=1, court_side="attacking", frames=frames)
 
 
@@ -284,7 +311,7 @@ def test_opponent_play_classification_role_swap_and_in_system_split() -> None:
             track_id=tid,
             court_side="attacking",
             frames=[
-                _make_block_frame(f, fps, cx, 480.0 - _jump(f, 60.0, 0.35), 560.0 - _jump(f, 60.0, 0.35))
+                _make_block_frame(f, fps, cx, 505.0 - _jump(f, 85.0, 0.35), 585.0 - _jump(f, 85.0, 0.35))
                 for f in range(10, 51)
             ],
         )
@@ -325,7 +352,7 @@ def test_opponent_play_classification_role_swap_and_in_system_split() -> None:
     # (b) Near-side overhead release at x_rel = 6.0m -> in_system
     in_x = 180.0 + 920.0 * 6.0 / 9.0
     setter_in = PlayerTrack(
-        track_id=1, court_side="attacking", frames=[_make_coco_frame(f, fps, in_x, 455.0, 535.0) for f in range(10, 51)]
+        track_id=1, court_side="attacking", frames=[_make_coco_frame(f, fps, in_x, 510.0, 590.0) for f in range(10, 51)]
     )
     res_in = analyse_play_full([setter_in, _near_hitter_track(fps)], _near_traj(fps, in_x), _CAL, fps, (720, 1280))
     assert res_in[0] == "ours"
@@ -336,14 +363,14 @@ def test_opponent_play_classification_role_swap_and_in_system_split() -> None:
     bump_x = 180.0 + 920.0 * 1.8 / 9.0
     bump_frames = []
     for f in range(10, 51):
-        pf = _make_coco_frame(f, fps, bump_x, 485.0, 565.0)
+        pf = _make_coco_frame(f, fps, bump_x, 505.0, 585.0)
         kps = list(pf.keypoints)
-        kps[9] = (bump_x - 8.0, 490.0, 0.95)
-        kps[10] = (bump_x + 8.0, 490.0, 0.95)
+        kps[9] = (bump_x - 8.0, 510.0, 0.95)
+        kps[10] = (bump_x + 8.0, 510.0, 0.95)
         bump_frames.append(PoseFrame(frame_idx=f, timestamp_s=pf.timestamp_s, bbox=pf.bbox, keypoints=kps))
     setter_bump = PlayerTrack(track_id=1, court_side="attacking", frames=bump_frames)
     res_out = analyse_play_full(
-        [setter_bump, _near_hitter_track(fps)], _near_traj(fps, bump_x, 480.0), _CAL, fps, (720, 1280)
+        [setter_bump, _near_hitter_track(fps)], _near_traj(fps, bump_x, 500.0), _CAL, fps, (720, 1280)
     )
     assert res_out[0] == "ours"
     assert res_out[1] == "out_of_system"

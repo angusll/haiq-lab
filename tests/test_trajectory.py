@@ -249,6 +249,37 @@ def test_fit_setting_path_does_not_over_trim_jittered_contact_frame_on_deflectio
     assert max(dxs) - min(dxs) <= 0.1
 
 
+def _rising_ball(fps: float, last_frame: int) -> list[BallDetection]:
+    return [
+        BallDetection(
+            frame_idx=f,
+            timestamp_s=f / fps,
+            x=380.0 + 200.0 * (f / fps),
+            y=300.0 - 700.0 * (f / fps) + 750.0 * (f / fps) ** 2,
+            conf=0.6,
+        )
+        for f in range(0, last_frame + 1)
+    ]
+
+
+_FLAT_CAL = NetCalibration(left_point=Point2D(x=100.0, y=200.0), right_point=Point2D(x=1100.0, y=200.0), is_manual=True)
+
+
+def test_fit_setting_path_rejects_ball_rising_out_of_frame_without_peak() -> None:
+    assert fit_setting_path(_rising_ball(30.0, 12), _FLAT_CAL, fps=30.0, frame_height=576) is None
+
+
+def test_fit_setting_path_keeps_quick_set_hit_before_peak() -> None:
+    fps = 30.0
+    balls = _rising_ball(fps, 12)
+    end = balls[-1]
+    traj = fit_setting_path(
+        balls, _FLAT_CAL, fps=fps, frame_height=576, candidate_contact_frames=[(12, Point2D(x=end.x + 3.0, y=end.y + 5.0))]
+    )
+    assert traj is not None
+    assert traj.contact_frame == 12
+
+
 def test_fit_setting_path_perspective_correct_peak_height_from_corner() -> None:
     fps = 30.0
     width, height = 1920, 1080

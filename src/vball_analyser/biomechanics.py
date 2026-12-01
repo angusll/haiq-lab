@@ -35,6 +35,7 @@ from vball_analyser.models import (
     StudioSessionSummary,
     ZoneSetWindowStats,
 )
+from vball_analyser.setter import Touch
 
 # COCO 17 keypoint indices
 NOSE = 0
@@ -170,9 +171,7 @@ def classify_court_sides(
             elif not homography_depth_positive(camera_cal.floor_homography, x_med, y_p90):
                 side = "blocking"
         if side is None:
-            # Account for elevated baseline tripod pitch: far-side blockers' feet
-            # project above ~tape_y + 0.19 * net_span_px, near-side players stand below it.
-            net_floor_thresh = tape_y_at(calibration, x_med) + 0.19 * span
+            net_floor_thresh = net_ground_y_at(calibration, x_med) + 0.008 * span
             side = "attacking" if y_p90 >= net_floor_thresh else "blocking"
         classified.append(PlayerTrack(track_id=track.track_id, court_side=side, frames=track.frames))
     return classified
@@ -502,6 +501,7 @@ def analyse_play_full(
     override_hitter_track_id: int | None = None,
     override_team_side: str | None = None,
     camera_cal: CameraCalibration | None = None,
+    setter_touches: list[Touch] | None = None,
 ) -> tuple[
     Literal["ours", "opponent"],
     Literal["in_system", "out_of_system"] | None,
@@ -609,7 +609,20 @@ def analyse_play_full(
 
     # Select setter near release_frame (prefer attacking/front-row tracks with raised hands near ball)
     setter_track_id: int | None = None
-    if set_trajectory is not None and set_trajectory.arc_points and classified:
+    if set_trajectory is not None and setter_touches:
+        rel_f = set_trajectory.release_frame
+        tol_f = max(3, int(round(0.2 * fps)))
+        offense_ids = {t.track_id for t in classified if _is_offense(t)}
+        matched = [
+            touch
+            for touch in setter_touches
+            if abs(touch.ball.frame_idx - rel_f) <= tol_f
+            and touch.track_id in offense_ids
+            and (hitter is None or touch.track_id != hitter.track_id)
+        ]
+        if matched:
+            setter_track_id = min(matched, key=lambda touch: abs(touch.ball.frame_idx - rel_f)).track_id
+    if setter_track_id is None and set_trajectory is not None and set_trajectory.arc_points and classified:
         rel_f = set_trajectory.release_frame
         rel_pt = set_trajectory.arc_points[0]
         best_setter_score = 0.30 * span
