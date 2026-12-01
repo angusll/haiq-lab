@@ -747,3 +747,81 @@ def test_detector_passes_camera_cal_to_play_analysis(
     assert len(shared) == 1
     assert shared[0][0].set_trajectory is not None
     assert shared[0][0].set_trajectory.peak_height_cm == play_3d.set_trajectory.peak_height_cm
+
+
+def test_save_camera_calibration_reclassifies_cached_track_court_sides(tmp_path: Path) -> None:
+    """Upgrading or recalibrating a session in 3D updates persisted play.tracks[i].court_side on disk."""
+    from vball_analyser.camera_calibration import project_world_to_image, solve_camera_calibration
+    from vball_analyser.models import NetCalibration, PlayAnalysis, PlayerTrack, PoseFrame, VideoMetadata
+
+    width, height = 1920, 1080
+    fps = 30.0
+    landmarks = _make_synthetic_landmarks(
+        width,
+        height,
+        cam_pos=(2.0, 11.0, 7.5),
+        look_at=(4.5, 1.5, 0.8),
+        f_px=1600.0,
+        net_height_m=2.43,
+    )
+    cam = solve_camera_calibration(landmarks, width, height, net_height_m=2.43)
+
+    def _track_from_world(track_id: int, x_m: float, y_m: float, stale_side: str) -> PlayerTrack:
+        frames: list[PoseFrame] = []
+        for f in range(10, 30):
+            jump_m = 0.55 * max(0.0, 1.0 - ((f - 20) / 8.0) ** 2)
+            feet = project_world_to_image(cam, x_m, y_m, jump_m)
+            head = project_world_to_image(cam, x_m, y_m, 1.75 + jump_m)
+            assert feet is not None and head is not None
+            kps = [(0.0, 0.0, 0.0) for _ in range(17)]
+            kps[0] = (head[0], head[1], 0.95)
+            kps[5] = (head[0] - 12.0, head[1] + 15.0, 0.95)
+            kps[6] = (head[0] + 12.0, head[1] + 15.0, 0.95)
+            kps[11] = (feet[0] - 8.0, 0.5 * (head[1] + feet[1]), 0.95)
+            kps[12] = (feet[0] + 8.0, 0.5 * (head[1] + feet[1]), 0.95)
+            kps[15] = (feet[0] - 8.0, feet[1], 0.95)
+            kps[16] = (feet[0] + 8.0, feet[1], 0.95)
+            bbox = (min(head[0], feet[0]) - 20.0, head[1] - 8.0, max(head[0], feet[0]) + 20.0, feet[1] + 4.0)
+            frames.append(PoseFrame(frame_idx=f, timestamp_s=f / fps, bbox=bbox, keypoints=kps))
+        return PlayerTrack(track_id=track_id, court_side=stale_side, frames=frames)  # type: ignore[arg-type]
+
+    # Track 1 stands on near court (4.5, 2.0) but was misclassified as "blocking";
+    # Track 2 stands on far court (7.5, -0.5) but was misclassified as "attacking".
+    near_hitter = _track_from_world(1, 4.5, 2.0, stale_side="blocking")
+    far_blocker = _track_from_world(2, 7.5, -0.5, stale_side="attacking")
+
+    play = PlayAnalysis(
+        play_id="play_01_reclass",
+        index=1,
+        start_time_s=0.0,
+        end_time_s=2.0,
+        start_frame=0,
+        end_frame=60,
+        fps=fps,
+        attack_zone="Zone 3 (Middle)",
+        hitter_track_id=2,
+        tracks=[near_hitter, far_blocker],
+    )
+    store = SessionStore(tmp_path / "sessions")
+    sid = "sess_reclass"
+    store.save_session(
+        AnalysisSession(
+            session_id=sid,
+            filename="balcony.mp4",
+            created_at=datetime.now(timezone.utc).isoformat(),
+            status="ready",
+            progress_pct=100.0,
+            metadata=VideoMetadata(width=width, height=height, fps=fps, frame_count=90, duration_s=3.0, codec="h264"),
+            calibration=NetCalibration(left_point=Point2D(x=200.0, y=500.0), right_point=Point2D(x=1700.0, y=500.0)),
+            plays=[play],
+        )
+    )
+
+    updated = store.save_camera_calibration(sid, landmarks, net_height_m=2.43)
+    updated_sides = {t.track_id: t.court_side for t in updated.plays[0].tracks}
+    assert updated_sides == {1: "attacking", 2: "blocking"}
+
+    reloaded = store.load_session(sid)
+    reloaded_sides = {t.track_id: t.court_side for t in reloaded.plays[0].tracks}
+    assert reloaded_sides == {1: "attacking", 2: "blocking"}
+    assert reloaded.plays[0].hitter_track_id == 1

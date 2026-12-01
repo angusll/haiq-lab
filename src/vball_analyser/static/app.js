@@ -2229,16 +2229,22 @@ function setupEventListeners() {
       return;
     }
     const cal = state.session.calibration;
-    if (!cal) return;
-    const updated = await apiPostJson(
-      `/api/sessions/${encodeURIComponent(state.session.session_id)}/calibration`,
-      {
-        left_point: cal.left_point,
-        right_point: cal.right_point,
-        net_height_m: netHeightM,
-      }
-    );
-    applySession(updated, false);
+    if (!cal || !cal.is_manual) return;
+    try {
+      const updated = await apiPostJson(
+        `/api/sessions/${encodeURIComponent(state.session.session_id)}/calibration`,
+        {
+          left_point: cal.left_point,
+          right_point: cal.right_point,
+          net_height_m: netHeightM,
+        }
+      );
+      applySession(updated, false);
+    } catch (err) {
+      els.exportStatus.classList.add("is-error");
+      els.exportStatus.textContent = err.message;
+      syncNetHeightSelects(getEffectiveNetHeightM(state.session));
+    }
   }
 
   els.netHeightSelect.addEventListener("change", () => {

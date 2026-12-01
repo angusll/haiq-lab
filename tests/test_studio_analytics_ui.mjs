@@ -814,3 +814,41 @@ test("Calibrating from Serve tab updates Studio immediately, and dock Undo/Reset
   const lastSave = posts.filter((p) => p.url.endsWith("/camera-calibration")).at(-1);
   assert.equal(lastSave.body.net_height_m, 2.43);
 });
+
+test("Changing #netHeightSelect on uncalibrated session does not POST to /calibration", async () => {
+  const h = await makeHarness((s) => {
+    s.camera_calibration = null;
+    s.calibration = {
+      left_point: { x: 100, y: 200 },
+      right_point: { x: 1100, y: 200 },
+      net_height_m: 2.43,
+      is_manual: false,
+    };
+  });
+
+  h.getEl("netHeightSelect").value = "2.24";
+  await h.getEl("netHeightSelect").dispatch("change");
+  await flush();
+
+  assert.equal(h.backend.posts.some((p) => p.url.endsWith("/calibration")), false);
+  assert.equal(h.backend.posts.length, 0);
+  assert.equal(h.getEl("calDockNetHeightSelect").value, "2.24");
+  assert.equal(h.backend.session.calibration.is_manual, false);
+
+  // Legacy manually calibrated 2D session (is_manual: true) still updates via /calibration
+  const hLegacy = await makeHarness((s) => {
+    s.camera_calibration = null;
+    s.calibration = {
+      left_point: { x: 100, y: 200 },
+      right_point: { x: 1100, y: 200 },
+      net_height_m: 2.43,
+      is_manual: true,
+    };
+  });
+  hLegacy.getEl("netHeightSelect").value = "2.24";
+  await hLegacy.getEl("netHeightSelect").dispatch("change");
+  await flush();
+  const legacyPost = hLegacy.backend.posts.at(-1);
+  assert.equal(legacyPost.url, "/api/sessions/s1/calibration");
+  assert.equal(legacyPost.body.net_height_m, 2.24);
+});

@@ -9,6 +9,7 @@ from typing import Literal
 
 import numpy as np
 
+from vball_analyser.calibration import tape_y_at
 from vball_analyser.config import DEFAULT_CONFIG
 from vball_analyser.detector import FramePredictor
 from vball_analyser.models import (
@@ -27,7 +28,6 @@ from vball_analyser.serve_geometry import (
     compute_court_homography,
     infer_slot_label,
     normalize_court_calibration,
-    project_image_to_court,
     score_receive,
     slot_names_for_count,
 )
@@ -60,6 +60,69 @@ def extract_foot_point(frame: PoseFrame) -> tuple[float, float]:
             return (float(ra[0]), float(ra[1]))
     x1, _y1, x2, y2 = frame.bbox
     return (0.5 * (x1 + x2), float(y2))
+
+
+def _canonicalize_floor_homography(H: np.ndarray, cal: CourtCalibration) -> np.ndarray:
+    """Ensure projective depth w > 0 across near-court floor landmarks."""
+    ref_w = float((H @ np.array([cal.attack_left.x, cal.attack_left.y, 1.0], dtype=np.float64))[2])
+    return -H if ref_w < 0.0 else H
+
+
+def _project_floor_point(H: np.ndarray, x: float, y: float) -> tuple[float, float] | None:
+    """Project image pixel (x, y) onto the court floor via H, returning None on/above the horizon."""
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return None
+    out = H @ np.array([float(x), float(y), 1.0], dtype=np.float64)
+    w = float(out[2])
+    if not math.isfinite(w) or w <= 1e-9:
+        return None
+    cx = float(out[0] / w)
+    cy = float(out[1] / w)
+    if not (math.isfinite(cx) and math.isfinite(cy)):
+        return None
+    return (round(cx, 3), round(cy, 3))
+
+
+def _centerline_y_at(cal: CourtCalibration, x: float) -> float:
+    """Linearly interpolate the court centerline pixel Y between front_left and front_right at x."""
+    dx = cal.front_right.x - cal.front_left.x
+    if abs(dx) < 1e-6:
+        return 0.5 * (cal.front_left.y + cal.front_right.y)
+    t = (x - cal.front_left.x) / dx
+    return float(cal.front_left.y + t * (cal.front_right.y - cal.front_left.y))
+
+
+def _reclassify_tracks_with_homography(tracks: list[PlayerTrack], H: np.ndarray) -> list[PlayerTrack]:
+    """Reclassify tracked players as near-side ('attacking') or far-side ('blocking') via floor homography."""
+    reclassified: list[PlayerTrack] = []
+    for tr in tracks:
+        if not tr.frames:
+            reclassified.append(tr)
+            continue
+        pts = sorted((extract_foot_point(fr) for fr in tr.frames), key=lambda pt: pt[1])
+        fx, fy = pts[min(len(pts) - 1, int(0.90 * len(pts)))]
+        floor_pt = _project_floor_point(H, fx, fy)
+        side: Literal["attacking", "blocking"] = (
+            "attacking" if floor_pt is not None and floor_pt[1] >= -0.15 else "blocking"
+        )
+        reclassified.append(PlayerTrack(track_id=tr.track_id, court_side=side, frames=tr.frames))
+    return reclassified
+
+
+def _is_near_floor_ball(
+    bx: float,
+    by: float,
+    *,
+    net_center_y: float,
+    cal: CourtCalibration | None = None,
+    H: np.ndarray | None = None,
+) -> bool:
+    """Return True when a ball at floor contact lies on/near the near court rather than mid-air or far court."""
+    if H is not None:
+        pt = _project_floor_point(H, bx, by)
+        return pt is not None and pt[1] >= -0.2
+    center_y = _centerline_y_at(cal, bx) if cal is not None else net_center_y
+    return by >= center_y - 15.0
 
 
 def _proxy_net_calibration(cal: CourtCalibration) -> NetCalibration:
@@ -162,6 +225,9 @@ def _find_serve_landing_balls(
     *,
     max_gap_s: float = 0.35,
     min_points: int = 5,
+    cal: CourtCalibration | None = None,
+    net_cal: NetCalibration | None = None,
+    H: np.ndarray | None = None,
 ) -> list[BallDetection]:
     """Find serve reception/landing ball frames from descending high-to-low trajectories."""
     if len(series) < min_points:
@@ -204,7 +270,8 @@ def _find_serve_landing_balls(
 
         # Serve starts high (above/near net) and descends below the net top tape to either
         # a chest/overhead pass rebound or a floor bounce.
-        started_high = start_b.y <= net_center_y + 25.0
+        center_y_start = _centerline_y_at(cal, start_b.x) if cal is not None else net_center_y
+        started_high = start_b.y <= center_y_start + 25.0
         has_rebound = False
         if run_end + 1 < n:
             nxt_b = series[run_end + 1]
@@ -217,8 +284,9 @@ def _find_serve_landing_balls(
             )
         # Chest/overhead serve receptions in the backcourt can project near or slightly above
         # the net top tape in baseline perspective; receiver bbox matching filters non-receptions.
-        below_tape = end_b.y >= tape_y - 25.0
-        at_floor = end_b.y >= net_center_y - 15.0
+        local_tape_y = tape_y_at(net_cal, end_b.x) if net_cal is not None else tape_y
+        below_tape = end_b.y >= local_tape_y - 25.0
+        at_floor = _is_near_floor_ball(end_b.x, end_b.y, net_center_y=net_center_y, cal=cal, H=H)
 
         if (
             started_high
@@ -251,7 +319,6 @@ def _pre_serve_floor_point(
     H: np.ndarray,
     t_pre: float,
     land_t: float,
-    net_center_y: float,
 ) -> tuple[float, float] | None:
     """Project a track's pre-serve ankle point: frame nearest t_pre (±0.35s), else earliest in [t_pre, land_t - 0.45s]."""
     latest_t = land_t - MIN_MOVE_LOOKBACK_S
@@ -266,12 +333,10 @@ def _pre_serve_floor_point(
             return None
         fr = min(later, key=lambda f: f.timestamp_s)
     fx, fy = extract_foot_point(fr)
-    if fy <= net_center_y + 10.0:
+    pt = _project_floor_point(H, fx, fy)
+    if pt is None or pt[1] < -0.2:
         return None
-    try:
-        return project_image_to_court(H, fx, fy)
-    except ValueError:
-        return None
+    return pt
 
 
 def _snapshot_passers_with_tracks(
@@ -279,14 +344,13 @@ def _snapshot_passers_with_tracks(
     H: np.ndarray,
     t_pre: float,
     land_t: float,
-    net_center_y: float,
 ) -> tuple[list[PasserPosition], dict[int, tuple[str, str, float, float]]]:
     """Project near-side receiving passers at t_pre; also map track_id -> (passer_label, slot_label, cx, cy)."""
     candidates: list[tuple[float, float, int]] = []
     for tr in tracks:
         if tr.court_side != "attacking":
             continue
-        pt = _pre_serve_floor_point(tr, H, t_pre, land_t, net_center_y)
+        pt = _pre_serve_floor_point(tr, H, t_pre, land_t)
         if pt is None:
             continue
         cx, cy = pt
@@ -328,7 +392,6 @@ def _match_receiving_passer(
     tracks: list[PlayerTrack],
     H: np.ndarray,
     ball: BallDetection,
-    net_center_y: float,
 ) -> tuple[int, PoseFrame, float, float] | None:
     """Find near-side player contacting the serve at ball.timestamp_s, returning (track_id, frame, foot_x_m, foot_y_m)."""
     best_match: tuple[float, int, PoseFrame, float, float] | None = None
@@ -339,12 +402,10 @@ def _match_receiving_passer(
         if fr is None:
             continue
         fx, fy = extract_foot_point(fr)
-        if fy <= net_center_y + 10.0:
+        pt = _project_floor_point(H, fx, fy)
+        if pt is None:
             continue
-        try:
-            cx, cy = project_image_to_court(H, fx, fy)
-        except ValueError:
-            continue
+        cx, cy = pt
         if not (-1.0 <= cx <= 10.0 and 0.5 <= cy <= 10.5):
             continue
 
@@ -421,8 +482,9 @@ def _trace_pass_to_setter(
     H: np.ndarray,
     land_ball: BallDetection,
     receiver_track_id: int,
-    net_center_y: float,
     net_tape_y: float,
+    *,
+    net_cal: NetCalibration | None = None,
 ) -> tuple[float, float, float, int] | None:
     """Trace post-reception ball to the contacting near-side setter and project setter feet to court meters.
 
@@ -436,7 +498,10 @@ def _trace_pass_to_setter(
     if not post_balls:
         return None
 
-    went_above_net = any(b.y < net_tape_y - 10.0 for b in post_balls)
+    went_above_net = any(
+        b.y < (tape_y_at(net_cal, b.x) if net_cal is not None else net_tape_y) - 10.0
+        for b in post_balls
+    )
     min_contact_t = land_ball.timestamp_s + MIN_PASS_FLIGHT_S
 
     # Find the pass apex (highest point = minimum y) in the initial flight so we ignore
@@ -488,12 +553,10 @@ def _trace_pass_to_setter(
                 continue
 
             fx, fy = extract_foot_point(fr)
-            if fy <= net_center_y - 4.0:
+            pt = _project_floor_point(H, fx, fy)
+            if pt is None:
                 continue
-            try:
-                cx, cy = project_image_to_court(H, fx, fy)
-            except ValueError:
-                continue
+            cx, cy = pt
             if not (-1.5 <= cx <= 10.5 and -0.3 <= cy <= 10.5):
                 continue
 
@@ -555,6 +618,9 @@ def _extract_candidate_windows(
     net_center_y: float,
     net_tape_y: float,
     ranges: list[tuple[float, float]] | None = None,
+    *,
+    cal: CourtCalibration | None = None,
+    H: np.ndarray | None = None,
 ) -> list[tuple[float, float]]:
     batch_size = int(getattr(predictor, "batch_size", None) or getattr(predictor, "_batch_size", 16) or 16)
     raw_windows: list[tuple[float, float]] = []
@@ -575,7 +641,14 @@ def _extract_candidate_windows(
             coarse_balls.extend(b_chunk)
         series = _select_best_ball_series(coarse_balls)
         landings = _find_serve_landing_balls(
-            series, net_center_y=net_center_y, net_tape_y=net_tape_y, max_gap_s=0.65, min_points=3
+            series,
+            net_center_y=net_center_y,
+            net_tape_y=net_tape_y,
+            max_gap_s=0.65,
+            min_points=3,
+            cal=cal,
+            net_cal=net_cal,
+            H=H,
         )
         raw_windows.extend(
             (max(0.0, b.timestamp_s - 2.5), min(metadata.duration_s, b.timestamp_s + 3.0))
@@ -622,12 +695,21 @@ def detect_serve_events(
     """Detect serve events in video_path and project landing spots, passers & receive quality onto court meters."""
     H, _H_inv = compute_court_homography(calibration)
     norm_cal = normalize_court_calibration(calibration)
+    H = _canonicalize_floor_homography(H, norm_cal)
     net_cal = _proxy_net_calibration(norm_cal)
     net_center_y = 0.5 * (norm_cal.front_left.y + norm_cal.front_right.y)
     net_tape_y = 0.5 * (net_cal.left_point.y + net_cal.right_point.y)
 
     windows = _extract_candidate_windows(
-        video_path, metadata, net_cal, predictor, net_center_y, net_tape_y, ranges
+        video_path,
+        metadata,
+        net_cal,
+        predictor,
+        net_center_y,
+        net_tape_y,
+        ranges,
+        cal=norm_cal,
+        H=H,
     )
     events: list[ServeEvent] = []
     next_allowed_t = -1e9
@@ -643,8 +725,17 @@ def detect_serve_events(
         else:
             balls = predictor.detect_balls(frames, net_cal)
             tracks = predictor.track_poses(frames, net_cal)
+        if norm_cal.method == "camera_3d" or norm_cal.floor_homography is not None:
+            tracks = _reclassify_tracks_with_homography(tracks, H)
         series = _select_best_ball_series(balls)
-        landings = _find_serve_landing_balls(series, net_center_y=net_center_y, net_tape_y=net_tape_y)
+        landings = _find_serve_landing_balls(
+            series,
+            net_center_y=net_center_y,
+            net_tape_y=net_tape_y,
+            cal=norm_cal,
+            net_cal=net_cal,
+            H=H,
+        )
 
         for land_ball in landings:
             if land_ball.timestamp_s < next_allowed_t:
@@ -654,10 +745,10 @@ def detect_serve_events(
 
             t_pre = max(w_start, land_ball.timestamp_s - PRE_SERVE_OFFSET_S)
             passers, snapshot_tracks = _snapshot_passers_with_tracks(
-                tracks, H, t_pre, land_ball.timestamp_s, net_center_y
+                tracks, H, t_pre, land_ball.timestamp_s
             )
 
-            receiver = _match_receiving_passer(tracks, H, land_ball, net_center_y)
+            receiver = _match_receiving_passer(tracks, H, land_ball)
             raw_result: Literal["in", "ace", "out", "net"]
             rec_track_id = -1
             fx_m = 0.0
@@ -675,7 +766,7 @@ def detect_serve_events(
                 recv_foot_x_m, recv_foot_y_m = round(fx_m, 3), round(fy_m, 3)
                 contact_alignment = _classify_body_contact_alignment(rec_frame, land_ball.x)
                 rec_track = next(tr for tr in tracks if tr.track_id == rec_track_id)
-                pre_pt = _pre_serve_floor_point(rec_track, H, t_pre, land_ball.timestamp_s, net_center_y)
+                pre_pt = _pre_serve_floor_point(rec_track, H, t_pre, land_ball.timestamp_s)
                 if pre_pt is not None and -1.0 <= pre_pt[0] <= 10.0 and 0.5 <= pre_pt[1] <= 10.5:
                     pre_x_m, pre_y_m = round(pre_pt[0], 3), round(pre_pt[1], 3)
                     move_dx_m = round(fx_m - pre_x_m, 3)
@@ -690,12 +781,10 @@ def detect_serve_events(
                 raw_result = "in"
             else:
                 # Unplayed bounces must reach floor level (rejects unmatched mid-air sets/spikes)
-                if land_ball.y < net_center_y - 15.0:
+                floor_pt = _project_floor_point(H, land_ball.x, land_ball.y)
+                if floor_pt is None or floor_pt[1] < -0.2:
                     continue
-                try:
-                    sx_m, sy_m = project_image_to_court(H, land_ball.x, land_ball.y)
-                except ValueError:
-                    continue
+                sx_m, sy_m = floor_pt
                 raw_result = "ace"
 
             nx, ny, norm_res, zone, depth, is_seam, seam_pair = classify_serve(
@@ -724,8 +813,8 @@ def detect_serve_events(
                     H=H,
                     land_ball=land_ball,
                     receiver_track_id=rec_track_id,
-                    net_center_y=net_center_y,
                     net_tape_y=net_tape_y,
+                    net_cal=net_cal,
                 )
                 if setter_contact is not None:
                     pass_x_m, pass_y_m, pass_timestamp_s, pass_frame_idx = setter_contact

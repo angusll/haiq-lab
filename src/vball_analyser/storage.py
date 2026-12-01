@@ -11,7 +11,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from vball_analyser.biomechanics import analyse_play_full, build_contact_candidates, compute_studio_session_summary
+from vball_analyser.biomechanics import (
+    analyse_play_full,
+    build_contact_candidates,
+    classify_court_sides,
+    compute_studio_session_summary,
+)
 from vball_analyser.calibration import classify_attack_zone, height_above_tape
 from vball_analyser.camera_calibration import solve_camera_calibration
 from vball_analyser.models import (
@@ -210,6 +215,7 @@ class SessionStore:
         cal = session.calibration
         cam_cal = session.camera_calibration
         for play in session.plays:
+            play.tracks = classify_court_sides(play.tracks, cal, camera_cal=cam_cal)
             ball_dets = self.load_play_ball_cache(session.session_id, play.play_id)
             if ball_dets:
                 play.set_trajectory = fit_setting_path(
