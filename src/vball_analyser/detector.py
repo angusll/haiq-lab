@@ -34,6 +34,7 @@ from vball_analyser.models import (
     PoseFrame,
     VideoMetadata,
 )
+from vball_analyser.setter import detect_setter_touches
 from vball_analyser.trajectory import fit_setting_path
 from vball_analyser.video_io import (
     extract_keyframe_jpeg,
@@ -920,6 +921,7 @@ def _build_play_from_window_data(
 
     # Candidate airborne attacker wrist points near net tape to guide set-arc selection
     cand_contacts = build_contact_candidates(tracks, calibration)
+    setter_touches = detect_setter_touches(ball_dets, tracks, calibration)
 
     set_traj = fit_setting_path(
         ball_dets,
@@ -927,6 +929,7 @@ def _build_play_from_window_data(
         fps=metadata.fps,
         frame_height=metadata.height,
         candidate_contact_frames=cand_contacts,
+        setter_touches=[(t.ball.frame_idx, Point2D(x=t.ball.x, y=t.ball.y)) for t in setter_touches],
     )
 
     team_side, system_state, pin_distance_m, setter_id, hitter_id, hitter_metrics, block_summary, keyframes = (
@@ -939,6 +942,7 @@ def _build_play_from_window_data(
             session_mode=session_mode,
             override_hitter_track_id=override_hitter_track_id,
             override_team_side=override_team_side,
+            setter_touches=setter_touches,
         )
     )
 
