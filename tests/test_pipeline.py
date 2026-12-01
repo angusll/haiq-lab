@@ -587,3 +587,119 @@ def test_concurrent_analysis_write_and_mode_update_do_not_lose_changes(tmp_path:
     final = store.load_session(sid)
     assert final.session_mode == "match"
     assert final.progress_pct == 70.0
+
+
+def _make_synthetic_landmarks(
+    width: int,
+    height: int,
+    *,
+    cam_pos: tuple[float, float, float] = (8.0, 12.5, 2.8),
+    look_at: tuple[float, float, float] = (4.5, 0.5, 1.2),
+    f_px: float = 950.0,
+    net_height_m: float = 2.43,
+) -> list:
+    import numpy as np
+
+    from vball_analyser.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
+    from vball_analyser.models import CalibrationLandmark
+
+    c_w = np.array([cam_pos[0], -cam_pos[1], cam_pos[2]], dtype=np.float64)
+    target = np.array([look_at[0], -look_at[1], look_at[2]], dtype=np.float64)
+    fwd = target - c_w
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    r_mat = np.vstack([right, down, fwd])
+    t_vec = -r_mat @ c_w
+    k_mat = np.array([[f_px, 0.0, width / 2.0], [0.0, f_px, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    landmarks = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, net_height_m=net_height_m)
+        p_cam = r_mat @ np.array([xm, -ym, zm], dtype=np.float64) + t_vec
+        uv = k_mat @ (p_cam / p_cam[2])
+        landmarks.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+    return landmarks
+
+
+def test_save_camera_calibration_updates_net_and_recomputes_cached_plays(
+    synthetic_clip: tuple[Path, dict], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clip_path, _gt = synthetic_clip
+    meta = probe_video(clip_path)
+    frames = [bgr for _i, _t, bgr in iter_video_frames(clip_path, sample_fps=4.0)]
+    cal = auto_detect_net_tape(frames)
+
+    predictor = SyntheticColorPredictor()
+    windows = scan_candidate_plays(clip_path, cal, predictor, meta)
+    assert len(windows) == 1
+
+    store = SessionStore(tmp_path / "sessions")
+    sid = "sess_cam_cal"
+    sdir = store.create_session_dir(sid)
+    play, raw_balls = analyse_play_window(
+        clip_path, 1, windows[0][0], windows[0][1], cal, predictor, meta, sdir
+    )
+    session = AnalysisSession(
+        session_id=sid,
+        filename=clip_path.name,
+        created_at=datetime.now(timezone.utc).isoformat(),
+        status="ready",
+        progress_pct=100.0,
+        metadata=meta,
+        calibration=cal,
+        plays=[play],
+    )
+    store.save_session(session)
+    store.save_play_ball_cache(sid, play.play_id, raw_balls)
+    before_peak_cm = play.set_trajectory.peak_height_cm if play.set_trajectory is not None else None
+
+    def _forbid_yolo(*_args, **_kwargs):
+        raise AssertionError("YOLO / video re-detection must not be invoked during cached recalibration")
+
+    monkeypatch.setattr(YoloGpuPredictor, "__init__", _forbid_yolo)
+    monkeypatch.setattr("vball_analyser.detector.analyse_play_window", _forbid_yolo)
+    monkeypatch.setattr("vball_analyser.detector.scan_candidate_plays", _forbid_yolo)
+
+    landmarks = _make_synthetic_landmarks(meta.width, meta.height, net_height_m=2.43)
+    lm_map = {lm.key: lm for lm in landmarks}
+
+    updated = store.save_camera_calibration(sid, landmarks, net_height_m=2.43)
+    assert updated.camera_calibration is not None
+    assert updated.camera_calibration.is_calibrated is True
+    assert updated.calibration.is_manual is True
+    assert updated.calibration.left_point.x == pytest.approx(lm_map["net_left_top"].x)
+    assert updated.calibration.left_point.y == pytest.approx(lm_map["net_left_top"].y)
+    assert updated.calibration.right_point.x == pytest.approx(lm_map["net_right_top"].x)
+    assert updated.calibration.right_point.y == pytest.approx(lm_map["net_right_top"].y)
+    assert updated.plays[0].set_trajectory is not None
+    assert updated.plays[0].set_trajectory.peak_height_cm != before_peak_cm
+
+    reloaded = store.load_session(sid)
+    assert reloaded.camera_calibration is not None
+    assert reloaded.camera_calibration.focal_length_px == pytest.approx(updated.camera_calibration.focal_length_px)
+
+
+def test_legacy_session_json_without_camera_calibration_loads_cleanly(tmp_path: Path) -> None:
+    from vball_analyser.models import NetCalibration, VideoMetadata
+
+    store = SessionStore(tmp_path / "sessions")
+    sid = "sess_legacy_cam"
+    session = AnalysisSession(
+        session_id=sid,
+        filename="legacy.mp4",
+        created_at=datetime.now(timezone.utc).isoformat(),
+        status="ready",
+        progress_pct=100.0,
+        metadata=VideoMetadata(width=1280, height=720, fps=30.0, frame_count=90, duration_s=3.0, codec="h264"),
+        calibration=NetCalibration(left_point=Point2D(x=150, y=300), right_point=Point2D(x=1130, y=300)),
+    )
+    store.save_session(session)
+    sdir = store.session_dir(sid)
+    raw = json.loads((sdir / "session.json").read_text(encoding="utf-8"))
+    raw.pop("camera_calibration", None)
+    (sdir / "session.json").write_text(json.dumps(raw), encoding="utf-8")
+
+    loaded = store.load_session(sid)
+    assert loaded.camera_calibration is None
