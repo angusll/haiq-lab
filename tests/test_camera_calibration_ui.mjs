@@ -105,7 +105,15 @@ function makeFakeCanvas({ width = 960, height = 540, left = 0, top = 0 } = {}) {
 
 function makeFakeDocument() {
   const listeners = new Map();
+  let openDialog = null;
   return {
+    setOpenDialog(d) {
+      openDialog = d;
+    },
+    querySelector(sel) {
+      if (sel === "dialog[open]") return openDialog;
+      return null;
+    },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -118,10 +126,19 @@ function makeFakeDocument() {
       );
     },
     async dispatch(type, ev = {}) {
-      const full = { preventDefault() {}, stopPropagation() {}, ...ev };
+      let prevented = false;
+      const full = {
+        preventDefault() {
+          prevented = true;
+        },
+        stopPropagation() {},
+        ...ev,
+      };
+      full.defaultPrevented = () => prevented;
       for (const fn of [...(listeners.get(type) || [])]) {
         await fn(full);
       }
+      return full;
     },
   };
 }
@@ -825,5 +842,161 @@ test("failed save keeps controller active with error set so user can retry", asy
   assert.ok(succeeded);
   assert.equal(ctrl.isActive(), false);
   assert.equal(ctrl.getState().error, null);
+  ctrl.destroy();
+});
+
+test("save ignores stale resolved and rejected responses after cancel or reopen", async () => {
+  const { api, documentFake } = loadCameraCalibrationModule();
+  const canvas = makeFakeCanvas({ width: 960, height: 540 });
+  const deferred = [];
+  let savedCalls = 0;
+  let errorCalls = 0;
+
+  const ctrl = api.mountCameraCalibrationController({
+    sessionId: "sess-1",
+    canvas,
+    document: documentFake,
+    toCanvasPt: (p) => ({ x: p.x * 0.5, y: p.y * 0.5 }),
+    toVideoPt: (x, y) => ({ x: x * 2, y: y * 2 }),
+    existingCalibration: makeSampleCalibration(),
+    existingWireframe: makeSampleWireframe("default"),
+    fetchImpl: (url, init) =>
+      new Promise((resolve, reject) => {
+        deferred.push({ url, body: JSON.parse(init.body), resolve, reject });
+      }),
+    onSave: () => {
+      savedCalls += 1;
+    },
+    onError: () => {
+      errorCalls += 1;
+    },
+  });
+
+  // 1. Save in epoch 1, then switch to sess-2 before response arrives
+  const firstSave = ctrl.save();
+  assert.equal(deferred.length, 1);
+  ctrl.open({ sessionId: "sess-2", existingCalibration: null });
+  assert.equal(ctrl.isActive(), true);
+  assert.equal(ctrl.getState().phase, "place");
+
+  deferred[0].resolve({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      session: { session_id: "sess-1", camera_calibration: makeSampleCalibration() },
+      wireframe: makeSampleWireframe("old"),
+      quality: "good",
+    }),
+  });
+  assert.equal(await firstSave, null);
+  assert.equal(ctrl.isActive(), true);
+  assert.equal(ctrl.getState().phase, "place");
+  assert.equal(ctrl.getState().wireframe, null);
+  assert.equal(savedCalls, 0);
+
+  // 2. Save in epoch 2 (after placing 6 points -> adjust), then cancel before rejection arrives
+  for (const [x, y] of [
+    [150, 130],
+    [810, 135],
+    [145, 260],
+    [815, 265],
+    [875, 370],
+    [85, 365],
+  ]) {
+    ctrl.placePoint({ x: x * 2, y: y * 2 });
+  }
+  // Resolve the auto-preview request from 6th placement
+  deferred[1].resolve({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      camera_calibration: makeSampleCalibration(),
+      wireframe: makeSampleWireframe("default"),
+      quality: "good",
+    }),
+  });
+  await flush();
+
+  const secondSave = ctrl.save();
+  assert.equal(deferred.length, 3);
+  ctrl.cancel();
+  ctrl.open({ sessionId: "sess-3", existingCalibration: null });
+
+  deferred[2].reject(new Error("late failure"));
+  assert.equal(await secondSave, null);
+  assert.equal(ctrl.isActive(), true);
+  assert.equal(ctrl.getState().error, null);
+  assert.equal(errorCalls, 0);
+  ctrl.destroy();
+});
+
+test("Escape is ignored while a modal dialog[open] is displayed", async () => {
+  const { api, documentFake } = loadCameraCalibrationModule();
+  const canvas = makeFakeCanvas({ width: 960, height: 540 });
+  let canceled = 0;
+
+  const ctrl = api.mountCameraCalibrationController({
+    sessionId: "sess-1",
+    canvas,
+    document: documentFake,
+    toCanvasPt: (p) => ({ x: p.x * 0.5, y: p.y * 0.5 }),
+    toVideoPt: (x, y) => ({ x: x * 2, y: y * 2 }),
+    existingCalibration: makeSampleCalibration(),
+    existingWireframe: makeSampleWireframe("default"),
+    onCancel: () => {
+      canceled += 1;
+    },
+  });
+
+  documentFake.setOpenDialog({ id: "loadDialog", open: true });
+  const evWhileOpen = await documentFake.dispatch("keydown", { code: "Escape" });
+  assert.equal(evWhileOpen.defaultPrevented(), false);
+  assert.equal(ctrl.isActive(), true);
+  assert.equal(canceled, 0);
+
+  documentFake.setOpenDialog(null);
+  const evAfterClose = await documentFake.dispatch("keydown", { code: "Escape" });
+  assert.equal(evAfterClose.defaultPrevented(), true);
+  assert.equal(ctrl.isActive(), false);
+  assert.equal(canceled, 1);
+  ctrl.destroy();
+});
+
+test("422 Pydantic validation detail arrays format into readable messages instead of [object Object]", async () => {
+  const { api, documentFake } = loadCameraCalibrationModule();
+  const canvas = makeFakeCanvas({ width: 960, height: 540 });
+  const errors = [];
+
+  const ctrl = api.mountCameraCalibrationController({
+    sessionId: "sess-1",
+    canvas,
+    document: documentFake,
+    toCanvasPt: (p) => ({ x: p.x * 0.5, y: p.y * 0.5 }),
+    toVideoPt: (x, y) => ({ x: x * 2, y: y * 2 }),
+    existingCalibration: makeSampleCalibration(),
+    existingWireframe: makeSampleWireframe("default"),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        detail: [
+          {
+            type: "less_than_equal",
+            loc: ["body", "net_height_m"],
+            msg: "Input should be less than or equal to 2.7",
+          },
+        ],
+      }),
+    }),
+    onError: (msg) => errors.push(msg),
+  });
+
+  await ctrl.setNetHeight(3.2);
+  assert.equal(ctrl.getState().error, "net_height_m: Input should be less than or equal to 2.7");
+  assert.equal(ctrl.getState().error.includes("[object Object]"), false);
+
+  await ctrl.save();
+  assert.equal(ctrl.getState().error, "net_height_m: Input should be less than or equal to 2.7");
+  assert.equal(errors[0], "net_height_m: Input should be less than or equal to 2.7");
   ctrl.destroy();
 });

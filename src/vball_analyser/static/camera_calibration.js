@@ -698,6 +698,35 @@
       return opts.csrfToken || null;
     }
 
+    function formatApiErrorDetail(detail, status) {
+      if (typeof detail === "string" && detail.trim()) {
+        return detail;
+      }
+      if (Array.isArray(detail) && detail.length > 0) {
+        const msgs = detail
+          .map((item) => {
+            if (typeof item === "string") return item.trim();
+            if (item && typeof item === "object") {
+              const msg = typeof item.msg === "string" ? item.msg.trim() : "";
+              const loc = Array.isArray(item.loc)
+                ? item.loc.filter((seg) => seg !== "body").join(".")
+                : "";
+              if (msg && loc) return `${loc}: ${msg}`;
+              if (msg) return msg;
+              if (typeof item.message === "string" && item.message.trim()) return item.message.trim();
+            }
+            return "";
+          })
+          .filter(Boolean);
+        if (msgs.length > 0) return msgs.join("; ");
+      }
+      if (detail && typeof detail === "object") {
+        if (typeof detail.msg === "string" && detail.msg.trim()) return detail.msg.trim();
+        if (typeof detail.message === "string" && detail.message.trim()) return detail.message.trim();
+      }
+      return `Request failed (${status})`;
+    }
+
     async function callApi(url, body) {
       if (postJsonFn) {
         return postJsonFn(url, body);
@@ -717,7 +746,7 @@
       });
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.detail || `Request failed (${res.status})`);
+        throw new Error(formatApiErrorDetail(errBody.detail, res.status));
       }
       return res.json();
     }
@@ -1044,6 +1073,9 @@
 
     function handleKeyDown(ev) {
       if (!active) return false;
+      if (documentObj && typeof documentObj.querySelector === "function" && documentObj.querySelector("dialog[open]")) {
+        return false;
+      }
       if (ev && ev.code === "Escape") {
         if (typeof ev.preventDefault === "function") ev.preventDefault();
         if (state.activeOptionalKey) {
@@ -1177,24 +1209,29 @@
       }
 
       clearPreviewTimer();
-      state.saving = true;
-      state.error = null;
+      const reqEpoch = sessionEpoch;
+      const targetState = state;
+      targetState.saving = true;
+      targetState.error = null;
       notifyStateChange();
 
       const payloadBody = {
-        landmarks: serializeLandmarks(state.landmarks),
-        net_height_m: state.netHeightM,
+        landmarks: serializeLandmarks(targetState.landmarks),
+        net_height_m: targetState.netHeightM,
       };
       try {
         const result = await callApi(`/api/sessions/${encodeURIComponent(sid)}/camera-calibration`, payloadBody);
-        state.saving = false;
-        state.error = null;
-        state.previewDirty = false;
-        if (result && result.session && result.session.camera_calibration) {
-          state.previewCal = result.session.camera_calibration;
+        targetState.saving = false;
+        if (!active || reqEpoch !== sessionEpoch || state !== targetState) {
+          return null;
         }
-        if (result && result.wireframe) state.wireframe = result.wireframe;
-        if (result && result.quality) state.quality = result.quality;
+        targetState.error = null;
+        targetState.previewDirty = false;
+        if (result && result.session && result.session.camera_calibration) {
+          targetState.previewCal = result.session.camera_calibration;
+        }
+        if (result && result.wireframe) targetState.wireframe = result.wireframe;
+        if (result && result.quality) targetState.quality = result.quality;
         active = false;
         dragState = null;
         hoverKey = null;
@@ -1205,9 +1242,12 @@
         requestRender();
         return result;
       } catch (err) {
+        targetState.saving = false;
+        if (!active || reqEpoch !== sessionEpoch || state !== targetState) {
+          return null;
+        }
         const msg = (err && err.message) || "Failed to save camera calibration.";
-        state.saving = false;
-        state.error = msg;
+        targetState.error = msg;
         notifyStateChange();
         if (typeof opts.onError === "function") opts.onError(msg);
         return null;
