@@ -38,25 +38,57 @@ def test_single_video_element_and_media_player_slots(tmp_path: Path) -> None:
         assert 'value="cancel"' in dialog_html and 'value="confirm"' in dialog_html
         assert "/static/media_player.js" in html
 
-        # media_player.js must load before app.js and serve_tab.js
+        # media_player.js and camera_calibration.js must load before app.js and serve_tab.js
         mp_idx = html.index("/static/media_player.js")
+        cal_idx = html.index("/static/camera_calibration.js")
         app_idx = html.index("/static/app.js")
         serve_idx = html.index("/static/serve_tab.js")
-        assert mp_idx < app_idx < serve_idx
+        assert mp_idx < cal_idx < app_idx < serve_idx
 
-        # Legacy Serve Distribution duplicate video elements must be removed
+        for cal_id in (
+            "calibrateCameraBtn",
+            "calibrateCameraLabel",
+            "studioToggleCalOverlayBtn",
+            "serveCalibrateCameraBtn",
+            "serveCalibrateCameraLabel",
+            "toggleCalOverlayBtn",
+            "calibrationDock",
+            "calLandmarkGuide",
+            "calDockPhaseBadge",
+            "calDockPrompt",
+            "calDockQuality",
+            "calDockPose",
+            "calDockOptionalGroup",
+            "calDockNetHeightSelect",
+            "calUndoBtn",
+            "calResetBtn",
+            "calSaveBtn",
+            "calCancelBtn",
+        ):
+            assert f'id="{cal_id}"' in html, f"Missing unified calibration DOM element: {cal_id}"
+
+        # Legacy Serve Distribution duplicate video elements and replaced calibration buttons must be removed
         for legacy_id in (
             'id="serveVideo"',
             'id="serveVideoCanvas"',
             'id="servePlayPauseBtn"',
             'id="serveSeekSlider"',
             'id="serveVideoTime"',
+            'id="calibrateNetBtn"',
+            'id="calibrateNetCourtBtn"',
+            'id="calibrateCourtBtn"',
+            'id="serveCalHint"',
+            'id="cancelServeCalBtn"',
         ):
-            assert legacy_id not in html, f"Legacy Serve video element still present: {legacy_id}"
+            assert legacy_id not in html, f"Legacy element still present: {legacy_id}"
 
         res = client.get("/static/media_player.js")
         assert res.status_code == 200
         assert "VBallMediaPlayer" in res.text
+
+        cal_res = client.get("/static/camera_calibration.js")
+        assert cal_res.status_code == 200
+        assert "VBallCameraCalibration" in cal_res.text
 
 
 def test_js_syntax_and_media_player_node_unit_tests() -> None:
@@ -76,6 +108,14 @@ def test_js_syntax_and_media_player_node_unit_tests() -> None:
         check=False,
     )
     assert unit.returncode == 0, f"node --test failed:\n{unit.stdout}\n{unit.stderr}"
+
+    cal_unit = subprocess.run(
+        ["node", "--test", str(PROJECT_ROOT / "tests" / "test_camera_calibration_ui.mjs")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert cal_unit.returncode == 0, f"camera calibration node --test failed:\n{cal_unit.stdout}\n{cal_unit.stderr}"
 
 
 def test_serve_tab_uses_shared_media_player_only() -> None:
