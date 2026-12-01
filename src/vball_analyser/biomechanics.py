@@ -7,19 +7,22 @@ import statistics
 from typing import Literal
 
 from vball_analyser.calibration import (
-    cm_per_px,
     compute_pin_distance_m,
     estimated_cm_per_px,
     height_above_tape,
+    homography_depth_positive,
+    net_gap_cm,
     net_ground_y_at,
     net_span_px,
     normalized_net_u,
     tape_y_at,
 )
+from vball_analyser.camera_calibration import project_image_to_floor
 from vball_analyser.models import (
     BlockerCallout,
     BlockIsolationStats,
     BlockSummary,
+    CameraCalibration,
     HitterMetrics,
     KeyMoment,
     NetCalibration,
@@ -137,14 +140,39 @@ def _standing_ankle_y(track: PlayerTrack) -> tuple[float, float]:
     return x_med, y_p90
 
 
-def classify_court_sides(tracks: list[PlayerTrack], calibration: NetCalibration) -> list[PlayerTrack]:
-    """Classify each track as near-side attacking or far-side blocking using net geometry."""
+def _project_floor_safe(
+    camera_cal: CameraCalibration | None, x: float, y: float
+) -> tuple[float, float] | None:
+    if camera_cal is None or not camera_cal.is_calibrated:
+        return None
+    if not homography_depth_positive(camera_cal.floor_homography, x, y):
+        return None
+    try:
+        return project_image_to_floor(camera_cal, x, y)
+    except ValueError:
+        return None
+
+
+def classify_court_sides(
+    tracks: list[PlayerTrack],
+    calibration: NetCalibration,
+    camera_cal: CameraCalibration | None = None,
+) -> list[PlayerTrack]:
+    """Classify each track as near-side attacking or far-side blocking using 3D floor or net geometry."""
     span = net_span_px(calibration)
     classified: list[PlayerTrack] = []
     for track in tracks:
         x_med, y_p90 = _standing_ankle_y(track)
-        net_floor_thresh = net_ground_y_at(calibration, x_med) + 0.008 * span
-        side = "attacking" if y_p90 >= net_floor_thresh else "blocking"
+        side: Literal["attacking", "blocking"] | None = None
+        if camera_cal is not None and camera_cal.is_calibrated and track.frames:
+            floor_pt = _project_floor_safe(camera_cal, x_med, y_p90)
+            if floor_pt is not None:
+                side = "attacking" if floor_pt[1] >= -0.15 else "blocking"
+            elif not homography_depth_positive(camera_cal.floor_homography, x_med, y_p90):
+                side = "blocking"
+        if side is None:
+            net_floor_thresh = net_ground_y_at(calibration, x_med) + 0.008 * span
+            side = "attacking" if y_p90 >= net_floor_thresh else "blocking"
         classified.append(PlayerTrack(track_id=track.track_id, court_side=side, frames=track.frames))
     return classified
 
@@ -300,6 +328,7 @@ def classify_play_team_side(
     *,
     session_mode: Literal["drill", "match"] = "drill",
     override_team_side: str | None = None,
+    camera_cal: CameraCalibration | None = None,
 ) -> Literal["ours", "opponent"]:
     """Score near-side (ours) vs far-side (opponent) attacker/setter cues around contact and release."""
     if override_team_side == "ours" or override_team_side == "opponent":
@@ -323,7 +352,11 @@ def classify_play_team_side(
         if _is_symmetric_two_hand_block(pf):
             if near:
                 xm, yp90 = _standing_ankle_y(t)
-                if yp90 <= net_ground_y_at(calibration, xm) + 0.14 * span:
+                floor_pt = _project_floor_safe(camera_cal, xm, yp90)
+                if floor_pt is not None:
+                    if floor_pt[1] <= 1.2:
+                        opp_score += 1.2
+                elif yp90 <= net_ground_y_at(calibration, xm) + 0.14 * span:
                     opp_score += 1.2
             else:
                 ours_score += 1.0
@@ -380,13 +413,14 @@ def _compute_system_state(
     set_trajectory: SetTrajectory | None,
     setter: PlayerTrack | None,
     calibration: NetCalibration,
+    camera_cal: CameraCalibration | None = None,
 ) -> Literal["in_system", "out_of_system"] | None:
     """Classify our set as in-system (overhead, near net, front-centre/right corridor) or out-of-system."""
     if set_trajectory is None or not set_trajectory.arc_points:
         return None
     span = max(1.0, net_span_px(calibration))
     rel = set_trajectory.arc_points[0]
-    x_rel_m = normalized_net_u(calibration, rel.x) * 9.0
+    x_rel_m = normalized_net_u(calibration, rel.x, y=rel.y, camera_cal=camera_cal) * 9.0
     in_horizontal_window = 3.5 <= x_rel_m <= 7.6
 
     is_overhead: bool | None = None
@@ -399,10 +433,20 @@ def _compute_system_state(
             if shoulders and wrists:
                 sh_mid_y = sum(k[1] for k in shoulders) / len(shoulders)
                 is_overhead = any(w[1] <= sh_mid_y + 12.0 for _, w in wrists)
-        _, y_foot = _standing_ankle_y(setter)
-        is_near_net = y_foot <= net_ground_y_at(calibration, rel.x) + 0.25 * span
+        x_foot, y_foot = _standing_ankle_y(setter)
+        floor_pt = _project_floor_safe(camera_cal, x_foot, y_foot)
+        if floor_pt is not None:
+            x_foot_m, y_foot_m = floor_pt
+            in_horizontal_window = 3.5 <= x_foot_m <= 7.6
+            is_near_net = y_foot_m <= 2.5
+        else:
+            is_near_net = y_foot <= net_ground_y_at(calibration, rel.x) + 0.25 * span
     if is_overhead is None:
-        is_overhead = rel.y <= tape_y_at(calibration, rel.x) + 0.20 * span
+        _, rel_cm = height_above_tape(calibration, rel.x, rel.y, camera_cal=camera_cal)
+        if camera_cal is not None and camera_cal.is_calibrated and rel_cm is not None:
+            is_overhead = rel_cm >= -180.0
+        else:
+            is_overhead = rel.y <= tape_y_at(calibration, rel.x) + 0.20 * span
 
     return "in_system" if (in_horizontal_window and is_overhead and is_near_net) else "out_of_system"
 
@@ -432,10 +476,17 @@ def analyse_play_mechanics(
     fps: float,
     frame_shape: tuple[int, int],
     override_hitter_track_id: int | None = None,
+    camera_cal: CameraCalibration | None = None,
 ) -> tuple[int | None, int | None, HitterMetrics | None, BlockSummary, list[KeyMoment]]:
     """Backward-compatible wrapper around `analyse_play_full` returning the legacy 5-tuple."""
     return analyse_play_full(
-        tracks, set_trajectory, calibration, fps, frame_shape, override_hitter_track_id=override_hitter_track_id
+        tracks,
+        set_trajectory,
+        calibration,
+        fps,
+        frame_shape,
+        override_hitter_track_id=override_hitter_track_id,
+        camera_cal=camera_cal,
     )[3:]
 
 
@@ -449,6 +500,7 @@ def analyse_play_full(
     session_mode: Literal["drill", "match"] = "drill",
     override_hitter_track_id: int | None = None,
     override_team_side: str | None = None,
+    camera_cal: CameraCalibration | None = None,
     setter_touches: list[Touch] | None = None,
 ) -> tuple[
     Literal["ours", "opponent"],
@@ -460,16 +512,17 @@ def analyse_play_full(
     BlockSummary,
     list[KeyMoment],
 ]:
-    """Classify ours/opponent, isolate setter/hitter/blockers, compute 2D biomechanics, and build 3 key moments.
+    """Classify ours/opponent, isolate setter/hitter/blockers, compute 2D/3D biomechanics, and build 3 key moments.
 
     Returns (team_side, system_state, pin_distance_m, setter_id, hitter_id, hitter_metrics, block_summary, keyframes).
     """
     del frame_shape
     if fps <= 0:
         fps = 30.0
+    use_3d = camera_cal is not None and camera_cal.is_calibrated
 
     smoothed = smooth_pose_tracks(tracks)
-    classified = classify_court_sides(smoothed, calibration)
+    classified = classify_court_sides(smoothed, calibration, camera_cal=camera_cal)
 
     contact_point: Point2D | None = None
     contact_frame: int | None = None
@@ -487,6 +540,7 @@ def analyse_play_full(
         contact_point,
         session_mode=session_mode,
         override_team_side=override_team_side,
+        camera_cal=camera_cal,
     )
     defense_side = "blocking" if team_side == "ours" else "attacking"
 
@@ -495,6 +549,8 @@ def analyse_play_full(
             return False
         if team_side == "opponent":
             return t.court_side == "blocking"
+        if use_3d:
+            return t.court_side == "attacking"
         # Our attacking tracks, plus any front-row jumper close to the net floor
         xm, yp90 = _standing_ankle_y(t)
         return t.court_side == "attacking" or yp90 >= tape_y_at(calibration, xm) + 0.165 * span
@@ -640,11 +696,15 @@ def analyse_play_full(
         ch_px: float | None = None
         ch_cm: float | None = None
         if contact_point is not None:
-            ch_px, ch_cm = height_above_tape(calibration, contact_point.x, contact_point.y)
+            ch_px, ch_cm = height_above_tape(calibration, contact_point.x, contact_point.y, camera_cal=camera_cal)
 
         hx_med, hy_p75 = _standing_ankle_y(hitter)
-        # A single baseline camera cannot separate far-court 3m takeoff depth behind the net.
-        is_back_row = team_side == "ours" and hy_p75 > tape_y_at(calibration, hx_med) + 0.36 * span
+        hitter_floor = _project_floor_safe(camera_cal, hx_med, hy_p75)
+        if hitter_floor is not None:
+            is_back_row = team_side == "ours" and hitter_floor[1] > 3.0
+        else:
+            # A single baseline camera cannot separate far-court 3m takeoff depth behind the net.
+            is_back_row = team_side == "ours" and hy_p75 > tape_y_at(calibration, hx_med) + 0.36 * span
 
         hitter_metrics = HitterMetrics(
             contact_point=contact_point,
@@ -676,12 +736,18 @@ def analyse_play_full(
                 continue
 
             if team_side == "ours":
-                _, b_ground_y = _standing_ankle_y(bt)
-                is_defense = (
-                    bt.court_side == "blocking"
-                    or _is_symmetric_two_hand_block(pf_b)
-                    or (hitter_ground_y is not None and b_ground_y < hitter_ground_y - 6.0)
-                )
+                bx_m, b_ground_y = _standing_ankle_y(bt)
+                if use_3d:
+                    b_floor = _project_floor_safe(camera_cal, bx_m, b_ground_y)
+                    is_defense = bt.court_side == "blocking" or (
+                        _is_symmetric_two_hand_block(pf_b) and (b_floor is None or b_floor[1] < 0.3)
+                    )
+                else:
+                    is_defense = (
+                        bt.court_side == "blocking"
+                        or _is_symmetric_two_hand_block(pf_b)
+                        or (hitter_ground_y is not None and b_ground_y < hitter_ground_y - 6.0)
+                    )
             else:
                 # Our near-side block: only players who actually jump at the net
                 is_defense = bt.court_side == "attacking" and _jump_impulse_px(bt) >= 20.0
@@ -694,8 +760,13 @@ def analyse_play_full(
                     reach_candidates.append((pf_b.keypoints[idx][0], pf_b.keypoints[idx][1]))
             top_x, top_y = min(reach_candidates, key=lambda pt: pt[1])
             # Active blocker must actually jump/reach at or above the net tape
-            if top_y <= tape_y_at(calibration, top_x) + 0.02 * span:
-                r_px, r_cm = height_above_tape(calibration, top_x, top_y)
+            r_px, r_cm = height_above_tape(calibration, top_x, top_y, camera_cal=camera_cal)
+            above_thresh = (
+                (r_cm >= -18.0)
+                if (use_3d and r_cm is not None)
+                else (top_y <= tape_y_at(calibration, top_x) + 0.02 * span)
+            )
+            if above_thresh:
                 blocker_callouts.append(
                     BlockerCallout(
                         track_id=bt.track_id,
@@ -714,21 +785,39 @@ def analyse_play_full(
     seam_interval_x: tuple[float, float] | None = None
 
     if len(blocker_callouts) >= 2:
-        est_scale = estimated_cm_per_px(calibration)
-        min_seam_px = max(22.0 / max(est_scale, 1e-4), 0.024 * span)
-        best_gap = 0.0
-        best_pair: tuple[float, float] | None = None
-        for b1, b2 in zip(blocker_callouts, blocker_callouts[1:], strict=False):
-            gap = b2.hand_span_x[0] - b1.hand_span_x[1]
-            if gap > best_gap:
-                best_gap = gap
-                best_pair = (b1.hand_span_x[1], b2.hand_span_x[0])
-        if best_pair is not None and best_gap >= min_seam_px:
-            seam_open = True
-            seam_gap_px = round(best_gap, 1)
-            scale = cm_per_px(calibration)
-            seam_gap_cm = round(best_gap * scale, 1) if scale is not None else None
-            seam_interval_x = best_pair
+        if use_3d:
+            best_gap_cm = 0.0
+            best_gap_px = 0.0
+            best_pair: tuple[float, float] | None = None
+            for b1, b2 in zip(blocker_callouts, blocker_callouts[1:], strict=False):
+                gap_px = b2.hand_span_x[0] - b1.hand_span_x[1]
+                if gap_px <= 0:
+                    continue
+                gap_cm = net_gap_cm(calibration, b1.hand_span_x[1], b2.hand_span_x[0], camera_cal=camera_cal)
+                if gap_cm is not None and gap_cm > best_gap_cm:
+                    best_gap_cm = gap_cm
+                    best_gap_px = gap_px
+                    best_pair = (b1.hand_span_x[1], b2.hand_span_x[0])
+            if best_pair is not None and best_gap_cm >= 22.0:
+                seam_open = True
+                seam_gap_px = round(best_gap_px, 1)
+                seam_gap_cm = best_gap_cm
+                seam_interval_x = best_pair
+        else:
+            est_scale = estimated_cm_per_px(calibration)
+            min_seam_px = max(22.0 / max(est_scale, 1e-4), 0.024 * span)
+            best_gap = 0.0
+            best_pair = None
+            for b1, b2 in zip(blocker_callouts, blocker_callouts[1:], strict=False):
+                gap = b2.hand_span_x[0] - b1.hand_span_x[1]
+                if gap > best_gap:
+                    best_gap = gap
+                    best_pair = (b1.hand_span_x[1], b2.hand_span_x[0])
+            if best_pair is not None and best_gap >= min_seam_px:
+                seam_open = True
+                seam_gap_px = round(best_gap, 1)
+                seam_gap_cm = net_gap_cm(calibration, best_pair[0], best_pair[1])
+                seam_interval_x = best_pair
 
     if not blocker_callouts:
         has_defense_players = any(t.court_side == defense_side and len(t.frames) >= 3 for t in classified)
@@ -768,8 +857,17 @@ def analyse_play_full(
     ]
 
     setter = next((t for t in classified if t.track_id == setter_track_id), None)
-    system_state = _compute_system_state(set_trajectory, setter, calibration) if team_side == "ours" else None
-    pin_distance_m = compute_pin_distance_m(calibration, contact_point.x if contact_point is not None else None)
+    system_state = (
+        _compute_system_state(set_trajectory, setter, calibration, camera_cal=camera_cal)
+        if team_side == "ours"
+        else None
+    )
+    pin_distance_m = compute_pin_distance_m(
+        calibration,
+        contact_point.x if contact_point is not None else None,
+        y=contact_point.y if contact_point is not None else None,
+        camera_cal=camera_cal,
+    )
 
     return (
         team_side,

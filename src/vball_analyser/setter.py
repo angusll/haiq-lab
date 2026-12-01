@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from vball_analyser.calibration import tape_y_at
 from vball_analyser.models import BallDetection, NetCalibration, PlayerTrack, PoseFrame
 
 POST_PASS_MAX_DURATION_S = 2.6
@@ -190,6 +191,8 @@ def find_setter_touch(
     side: Side,
     net_tape_y: float,
     accept_frame: Callable[[PoseFrame], bool] | None = None,
+    *,
+    net_cal: NetCalibration | None = None,
 ) -> Touch | None:
     post_balls = [
         b
@@ -199,7 +202,10 @@ def find_setter_touch(
     if not post_balls:
         return None
 
-    went_above_net = any(b.y < net_tape_y - 10.0 for b in post_balls)
+    went_above_net = any(
+        b.y < (tape_y_at(net_cal, b.x) if net_cal is not None else net_tape_y) - 10.0
+        for b in post_balls
+    )
     min_contact_t = first_ball.timestamp_s + MIN_PASS_FLIGHT_S
 
     apex_search = [b for b in post_balls if b.timestamp_s <= first_ball.timestamp_s + 1.8]
@@ -282,7 +288,9 @@ def detect_setter_touches(
         first = find_first_touch(series, tracks, side)
         if first is None:
             continue
-        setter = find_setter_touch(series, tracks, first.ball, first.track_id, side, net_tape_y)
+        setter = find_setter_touch(
+            series, tracks, first.ball, first.track_id, side, net_tape_y, net_cal=calibration
+        )
         if setter is not None:
             touches.append(setter)
     return touches

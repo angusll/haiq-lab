@@ -62,12 +62,12 @@
             <button class="serve-mode-btn" data-session-mode="match" type="button" aria-pressed="false">Match</button>
           </div>
 
-          <button id="calibrateNetBtn" class="btn btn-secondary" type="button">
+          <button id="calibrateCameraBtn" class="btn btn-secondary" type="button">
             <svg class="btn-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="8" cy="8" r="5"/>
               <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2"/>
             </svg>
-            <span>Calibrate Net</span>
+            <span id="calibrateCameraLabel">Calibrate Camera</span>
           </button>
 
           <select id="netHeightSelect" class="select-input select-compact" aria-label="Net height">
@@ -75,7 +75,9 @@
             <option value="2.24">Women's Net (2.24m)</option>
           </select>
 
-          <span id="calScaleBadge" class="cal-scale-badge" title="Net plane calibration status">Unloaded</span>
+          <span id="calScaleBadge" class="cal-scale-badge" title="Camera calibration status">Unloaded</span>
+
+          <button id="studioToggleCalOverlayBtn" class="pill active hidden" type="button" aria-pressed="true" title="Show or hide the 3D calibration wireframe over the video">Calibration Lines</button>
 
           <button id="reassignHitterBtn" class="btn btn-secondary" type="button">
             <svg class="btn-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -117,6 +119,55 @@
 
       <div id="studioPlayerSlot" class="player-slot">
         <div id="mediaPlayerRoot" class="media-player">
+          <section id="calibrationDock" class="calibration-dock hidden" aria-label="Camera calibration controls">
+            <div class="cal-dock-guide" aria-hidden="true">
+              <svg id="calLandmarkGuide" class="cal-guide-svg" viewBox="0 0 120 78" fill="none">
+                <rect x="16" y="14" width="88" height="54" rx="1.5" stroke="rgba(148,163,184,0.45)" stroke-width="1.2"/>
+                <line x1="16" y1="26" x2="104" y2="26" stroke="rgba(148,163,184,0.28)" stroke-width="1" stroke-dasharray="2 2"/>
+                <line x1="16" y1="36" x2="104" y2="36" stroke="rgba(56,189,248,0.55)" stroke-width="1.2"/>
+                <line x1="16" y1="50" x2="104" y2="50" stroke="rgba(226,232,240,0.6)" stroke-width="1.2"/>
+                <line x1="16" y1="4" x2="16" y2="36" stroke="rgba(248,113,113,0.75)" stroke-width="1.5"/>
+                <line x1="104" y1="4" x2="104" y2="36" stroke="rgba(248,113,113,0.75)" stroke-width="1.5"/>
+                <line x1="16" y1="8" x2="104" y2="8" stroke="rgba(74,222,128,0.8)" stroke-width="1.8"/>
+                <circle class="cal-guide-dot" data-landmark-key="net_left_top" cx="16" cy="8" r="3.6"/>
+                <circle class="cal-guide-dot" data-landmark-key="net_right_top" cx="104" cy="8" r="3.6"/>
+                <circle class="cal-guide-dot" data-landmark-key="center_left" cx="16" cy="36" r="3.4"/>
+                <circle class="cal-guide-dot" data-landmark-key="center_right" cx="104" cy="36" r="3.4"/>
+                <circle class="cal-guide-dot" data-landmark-key="attack_right" cx="104" cy="50" r="3.4"/>
+                <circle class="cal-guide-dot" data-landmark-key="attack_left" cx="16" cy="50" r="3.4"/>
+                <circle class="cal-guide-dot is-optional" data-landmark-key="far_attack_left" cx="16" cy="26" r="2.8"/>
+                <circle class="cal-guide-dot is-optional" data-landmark-key="far_attack_right" cx="104" cy="26" r="2.8"/>
+                <circle class="cal-guide-dot is-optional" data-landmark-key="baseline_left" cx="16" cy="68" r="2.8"/>
+                <circle class="cal-guide-dot is-optional" data-landmark-key="baseline_right" cx="104" cy="68" r="2.8"/>
+              </svg>
+            </div>
+
+            <div class="cal-dock-main">
+              <div class="cal-dock-prompt-row">
+                <span id="calDockPhaseBadge" class="cal-phase-badge">Place 1/6</span>
+                <span id="calDockPrompt" class="cal-dock-prompt" aria-live="polite">Step 1/6: Click the LEFT net antenna at the top tape.</span>
+              </div>
+              <div class="cal-dock-telemetry-row">
+                <span id="calDockQuality" class="cal-quality-pill hidden" aria-live="polite"></span>
+                <span id="calDockPose" class="cal-pose-readout hidden"></span>
+                <div id="calDockOptionalGroup" class="cal-optional-group hidden" role="group" aria-label="Optional court landmarks">
+                  <span class="cal-optional-label">Optional:</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="cal-dock-actions">
+              <select id="calDockNetHeightSelect" class="select-input select-compact cal-dock-net-select" aria-label="Calibration net height">
+                <option value="2.43">Men's Net (2.43m)</option>
+                <option value="2.24">Women's Net (2.24m)</option>
+              </select>
+              <button id="calUndoBtn" class="btn btn-secondary btn-small" type="button">Undo</button>
+              <button id="calResetBtn" class="btn btn-secondary btn-small" type="button">Reset</button>
+              <button id="calSaveBtn" class="btn btn-primary btn-small" type="button" disabled>Save Calibration</button>
+              <button id="calCancelBtn" class="btn btn-ghost btn-small" type="button">Cancel (Esc)</button>
+            </div>
+          </section>
+
           <div id="videoStage" class="video-stage">
             <video id="playerVideo" playsinline preload="auto"></video>
             <canvas id="overlayCanvas"></canvas>
@@ -330,8 +381,9 @@
           <button id="serveLoadVideoBtn" class="btn btn-secondary btn-small" type="button">Load Video</button>
         </div>
         <div class="serve-toolbar-group">
-          <button id="calibrateNetCourtBtn" class="btn btn-secondary btn-small" type="button" title="Click left &amp; right net antenna tops, then any point on a near-court sideline">Calibrate via Net (3 Clicks)</button>
-          <button id="calibrateCourtBtn" class="btn btn-ghost btn-small" type="button" title="Advanced: click 4 corners of the front 3m floor rectangle">4-Corner Floor</button>
+          <button id="serveCalibrateCameraBtn" class="btn btn-secondary btn-small" type="button">
+            <span id="serveCalibrateCameraLabel">Calibrate Camera</span>
+          </button>
           <button id="toggleCalOverlayBtn" class="pill active hidden" type="button" aria-pressed="true" title="Show or hide the calibration lines drawn over the video">Calibration Lines</button>
           <button id="autoDetectServesBtn" class="btn btn-primary btn-small" type="button">Auto-Detect Serves</button>
           <div id="serveStatusBadge" class="status-pill status-idle" aria-live="polite">
@@ -350,10 +402,6 @@
             <div class="serve-panel-title">
               <h2>Video Reference &amp; Calibration</h2>
               <span id="serveCalBadge" class="cal-scale-badge">Uncalibrated</span>
-            </div>
-            <div class="serve-panel-actions">
-              <span id="serveCalHint" class="mode-hint hidden"></span>
-              <button id="cancelServeCalBtn" class="btn btn-ghost btn-small hidden" type="button">Cancel</button>
             </div>
           </div>
           <div id="servePlayerSlot" class="player-slot serve-player-slot"></div>
@@ -583,6 +631,7 @@
   </dialog>
 
   <script src="/static/media_player.js" defer></script>
+  <script src="/static/camera_calibration.js" defer></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/serve_tab.js" defer></script>
 </body>

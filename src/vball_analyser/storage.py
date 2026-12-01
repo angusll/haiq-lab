@@ -11,9 +11,22 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from vball_analyser.biomechanics import analyse_play_full, build_contact_candidates, compute_studio_session_summary
-from vball_analyser.calibration import classify_attack_zone
-from vball_analyser.models import AnalysisSession, BallDetection, NetCalibration, PlayAnalysis, Point2D
+from vball_analyser.biomechanics import (
+    analyse_play_full,
+    build_contact_candidates,
+    classify_court_sides,
+    compute_studio_session_summary,
+)
+from vball_analyser.calibration import classify_attack_zone, height_above_tape
+from vball_analyser.camera_calibration import solve_camera_calibration
+from vball_analyser.models import (
+    AnalysisSession,
+    BallDetection,
+    CalibrationLandmark,
+    NetCalibration,
+    PlayAnalysis,
+    Point2D,
+)
 from vball_analyser.setter import detect_setter_touches
 from vball_analyser.trajectory import fit_setting_path
 from vball_analyser.video_io import extract_keyframe_jpeg
@@ -160,16 +173,51 @@ class SessionStore:
     ) -> AnalysisSession:
         """Update net calibration and recompute all play metrics purely from cached tracks."""
         session = self.load_session(session_id)
-        cal = NetCalibration(
+        session.calibration = NetCalibration(
             left_point=left_point,
             right_point=right_point,
             net_height_m=net_height_m,
             is_manual=True,
         )
-        session.calibration = cal
+        session.camera_calibration = None
+        self._recompute_cached_plays(session)
+        self.save_session(session)
+        return session
 
+    @_locked
+    def save_camera_calibration(
+        self,
+        session_id: str,
+        landmarks: list[CalibrationLandmark],
+        net_height_m: float = 2.43,
+    ) -> AnalysisSession:
+        """Solve unified 3D camera calibration, sync NetCalibration, and recompute cached plays."""
+        session = self.load_session(session_id)
+        cam_cal = solve_camera_calibration(
+            landmarks,
+            image_width=session.metadata.width,
+            image_height=session.metadata.height,
+            net_height_m=net_height_m,
+        )
+        lm_map = {lm.key: lm for lm in cam_cal.landmarks}
+        session.camera_calibration = cam_cal
+        session.calibration = NetCalibration(
+            left_point=Point2D(x=float(lm_map["net_left_top"].x), y=float(lm_map["net_left_top"].y)),
+            right_point=Point2D(x=float(lm_map["net_right_top"].x), y=float(lm_map["net_right_top"].y)),
+            net_height_m=float(cam_cal.net_height_m),
+            is_manual=True,
+        )
+        self._recompute_cached_plays(session)
+        self.save_session(session)
+        return session
+
+    def _recompute_cached_plays(self, session: AnalysisSession) -> None:
+        """Recompute all play trajectories and mechanics purely from cached tracks and ball caches."""
+        cal = session.calibration
+        cam_cal = session.camera_calibration
         for play in session.plays:
-            ball_dets = self.load_play_ball_cache(session_id, play.play_id)
+            play.tracks = classify_court_sides(play.tracks, cal, camera_cal=cam_cal)
+            ball_dets = self.load_play_ball_cache(session.session_id, play.play_id)
             if ball_dets:
                 play.set_trajectory = fit_setting_path(
                     ball_dets,
@@ -177,23 +225,23 @@ class SessionStore:
                     fps=session.metadata.fps,
                     frame_height=session.metadata.height,
                     candidate_contact_frames=build_contact_candidates(play.tracks, cal),
+                    camera_cal=cam_cal,
                     setter_touches=[
                         (t.ball.frame_idx, Point2D(x=t.ball.x, y=t.ball.y))
                         for t in detect_setter_touches(ball_dets, play.tracks, cal)
                     ],
                 )
             elif play.set_trajectory is not None:
-                # Recompute peak height using existing arc points
-                from vball_analyser.calibration import height_above_tape
-
-                px, cm = height_above_tape(cal, play.set_trajectory.peak_point.x, play.set_trajectory.peak_point.y)
+                px, cm = height_above_tape(
+                    cal,
+                    play.set_trajectory.peak_point.x,
+                    play.set_trajectory.peak_point.y,
+                    camera_cal=cam_cal,
+                )
                 play.set_trajectory.peak_height_px = px
                 play.set_trajectory.peak_height_cm = cm
 
             self._reanalyse_play(session, play, None, play.hitter_track_id, _manual_side(play))
-
-        self.save_session(session)
-        return session
 
     def _video_or_none(self, session_id: str) -> Path | None:
         try:
@@ -224,6 +272,7 @@ class SessionStore:
                 session_mode=session.session_mode,
                 override_hitter_track_id=hitter_override,
                 override_team_side=override_team_side,
+                camera_cal=session.camera_calibration,
                 setter_touches=setter_touches,
             )
 
@@ -256,11 +305,20 @@ class SessionStore:
         cal = session.calibration
         if hitter_metrics is not None and hitter_metrics.contact_point is not None:
             zone_x = hitter_metrics.contact_point.x
+            zone_y: float | None = hitter_metrics.contact_point.y
         elif play.set_trajectory is not None and play.set_trajectory.arc_points:
             zone_x = play.set_trajectory.arc_points[-1].x
+            zone_y = play.set_trajectory.arc_points[-1].y
         else:
             zone_x = 0.5 * (cal.left_point.x + cal.right_point.x)
-        play.attack_zone = classify_attack_zone(cal, zone_x, team_side=team_side)
+            zone_y = None
+        play.attack_zone = classify_attack_zone(
+            cal,
+            zone_x,
+            team_side=team_side,
+            y=zone_y,
+            camera_cal=session.camera_calibration,
+        )
 
     @_locked
     def update_session_mode(self, session_id: str, session_mode: Literal["drill", "match"]) -> AnalysisSession:

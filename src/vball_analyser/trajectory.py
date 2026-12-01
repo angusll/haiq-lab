@@ -9,7 +9,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from vball_analyser.calibration import height_above_tape, net_span_px, tape_y_at
-from vball_analyser.models import BallDetection, NetCalibration, Point2D, SetTrajectory
+from vball_analyser.models import BallDetection, CameraCalibration, NetCalibration, Point2D, SetTrajectory
 
 _MIN_GRAVITY_PX_S2 = 120.0
 _MAX_GRAVITY_PX_S2 = 5000.0
@@ -144,6 +144,7 @@ def fit_setting_path(
     fps: float,
     frame_height: int,
     candidate_contact_frames: list[tuple[int, Point2D]] | None = None,
+    camera_cal: CameraCalibration | None = None,
     setter_touches: list[tuple[int, Point2D]] | None = None,
 ) -> SetTrajectory | None:
     """Fit a physical gravity-constrained setting arc and truncate at hitter contact."""
@@ -420,7 +421,9 @@ def fit_setting_path(
     contact_time_s = round(contact_frame / fps, 4)
     t_peak, peak_x, peak_y = _peak_of_parabola(refined, release_time_s, contact_time_s)
     peak_frame = max(release_frame, min(contact_frame, int(round(t_peak * fps))))
-    peak_height_px, peak_height_cm = height_above_tape(calibration, peak_x, peak_y)
+    peak_height_px, peak_height_cm = height_above_tape(
+        calibration, peak_x, peak_y, camera_cal=camera_cal
+    )
 
     # Build smooth frame-by-frame arc points evaluated on the refined physical parabola
     inlier_map = {d.frame_idx: d for d in final_inliers}

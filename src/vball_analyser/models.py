@@ -20,6 +20,34 @@ class NetCalibration(BaseModel):
     is_manual: bool = False
 
 
+class CalibrationLandmark(BaseModel):
+    key: str
+    x: float
+    y: float
+
+
+class CameraCalibration(BaseModel):
+    """Unified 3D pinhole camera calibration for court floor and net-plane projections."""
+
+    image_width: int
+    image_height: int
+    net_height_m: float = 2.43
+    landmarks: list[CalibrationLandmark]
+    focal_length_px: float
+    rvec: tuple[float, float, float]
+    tvec: tuple[float, float, float]
+    camera_position_m: tuple[float, float, float]
+    camera_height_m: float
+    lateral_angle_deg: float
+    vertical_pitch_deg: float
+    reprojection_error_px: float
+    floor_homography: list[list[float]]
+    floor_homography_inv: list[list[float]]
+    net_homography: list[list[float]]
+    net_homography_inv: list[list[float]]
+    is_calibrated: bool = True
+
+
 class BallDetection(BaseModel):
     frame_idx: int
     timestamp_s: float
@@ -185,6 +213,7 @@ class AnalysisSession(BaseModel):
     error_message: str | None = None
     metadata: VideoMetadata
     calibration: NetCalibration
+    camera_calibration: CameraCalibration | None = None
     plays: list[PlayAnalysis] = Field(default_factory=list)
     analysed_ranges: list[tuple[float, float]] | None = None
     session_mode: Literal["drill", "match"] = "drill"
@@ -192,18 +221,19 @@ class AnalysisSession(BaseModel):
 
 
 class CourtCalibration(BaseModel):
-    """Court floor homography from either 2-click net interpolation or 4-corner front-3m clicks."""
+    """Court floor homography from 2-click net interpolation, 4-corner clicks, or 3D camera calibration."""
 
     front_left: Point2D
     front_right: Point2D
     attack_right: Point2D
     attack_left: Point2D
     is_calibrated: bool = True
-    method: Literal["net", "four_corner"] = "four_corner"
+    method: Literal["net", "four_corner", "camera_3d"] = "four_corner"
     net_left_top: Point2D | None = None
     net_right_top: Point2D | None = None
     sideline_point: Point2D | None = None
     net_height_m: float = 2.43
+    floor_homography: list[list[float]] | None = None
 
 
 class PasserPosition(BaseModel):
