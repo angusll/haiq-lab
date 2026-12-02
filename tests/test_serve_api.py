@@ -8,9 +8,9 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser.app import create_app
-from vball_analyser.config import AppConfig
-from vball_analyser.detector import SyntheticColorPredictor
+from haiq_lab.app import create_app
+from haiq_lab.config import AppConfig
+from haiq_lab.detector import SyntheticColorPredictor
 
 
 def _make_client(tmp_path: Path, **cfg_overrides) -> tuple[TestClient, AppConfig]:
@@ -18,7 +18,7 @@ def _make_client(tmp_path: Path, **cfg_overrides) -> tuple[TestClient, AppConfig
     allowed_dir.mkdir(parents=True, exist_ok=True)
     cfg = AppConfig(
         data_dir=tmp_path / "data",
-        secret_file=tmp_path / ".vball_secret",
+        secret_file=tmp_path / ".haiq_secret",
         allowed_local_dirs=(allowed_dir,),
         **cfg_overrides,
     )
@@ -242,7 +242,7 @@ def test_duplicate_auto_detect_returns_409(tmp_path: Path) -> None:
             headers=hdr,
         )
         # Simulate an active scanning state on disk
-        from vball_analyser.serve_storage import ServeSessionStore
+        from haiq_lab.serve_storage import ServeSessionStore
 
         sstore = ServeSessionStore(cfg.serve_sessions_dir)
         sess = sstore.load_session(sid)
@@ -406,7 +406,7 @@ def _wait_video_ready(client: TestClient, session_id: str) -> dict:
 
 
 def test_long_local_video_skips_auto_analysis(tmp_path: Path, monkeypatch) -> None:
-    import vball_analyser.app as app_mod
+    import haiq_lab.app as app_mod
 
     calls: list[Path] = []
     real_ensure = app_mod.ensure_web_playable_mp4
@@ -447,7 +447,7 @@ class _FailingPredictor(SyntheticColorPredictor):
 def test_failed_analysis_clears_analysed_ranges(tmp_path: Path) -> None:
     allowed_dir = tmp_path / "allowed"
     allowed_dir.mkdir(parents=True)
-    cfg = AppConfig(data_dir=tmp_path / "data", secret_file=tmp_path / ".vball_secret", allowed_local_dirs=(allowed_dir,))
+    cfg = AppConfig(data_dir=tmp_path / "data", secret_file=tmp_path / ".haiq_secret", allowed_local_dirs=(allowed_dir,))
     client = TestClient(create_app(config=cfg, predictor=_FailingPredictor()))
     vid = allowed_dir / "fail.mp4"
     make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
@@ -647,7 +647,7 @@ def _synthetic_camera_landmarks_payload(
 ) -> list[dict]:
     import numpy as np
 
-    from vball_analyser.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
 
     c_w = np.array([cam_pos[0], -cam_pos[1], cam_pos[2]], dtype=np.float64)
     target = np.array([look_at[0], -look_at[1], look_at[2]], dtype=np.float64)
@@ -670,7 +670,7 @@ def _synthetic_camera_landmarks_payload(
 
 
 def test_upload_and_local_load_start_uncalibrated_without_auto_analysis(tmp_path: Path, monkeypatch) -> None:
-    import vball_analyser.calibration as cal_mod
+    import haiq_lab.calibration as cal_mod
 
     def _forbid_auto_net(*_args, **_kwargs):
         raise AssertionError("auto_detect_net_tape must not be called on upload/local load")

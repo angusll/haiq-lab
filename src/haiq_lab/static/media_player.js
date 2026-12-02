@@ -912,5 +912,5 @@
     }
   }
 
-  window.VBallMediaPlayer = { MediaPlayer, normalizeRanges, formatClock, formatDuration };
+  window.HaiQMediaPlayer = { MediaPlayer, normalizeRanges, formatClock, formatDuration };
 })();

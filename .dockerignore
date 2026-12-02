@@ -17,6 +17,7 @@ docs/
 tests/
 Dockerfile
 docker-compose*.yml
+.haiq_secret
 .vball_secret
 *.pt
 *.engine

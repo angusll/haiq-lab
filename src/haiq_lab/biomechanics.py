@@ -6,7 +6,7 @@ import math
 import statistics
 from typing import Literal
 
-from vball_analyser.calibration import (
+from haiq_lab.calibration import (
     compute_pin_distance_m,
     estimated_cm_per_px,
     height_above_tape,
@@ -17,8 +17,8 @@ from vball_analyser.calibration import (
     normalized_net_u,
     tape_y_at,
 )
-from vball_analyser.camera_calibration import project_image_to_floor
-from vball_analyser.models import (
+from haiq_lab.camera_calibration import project_image_to_floor
+from haiq_lab.models import (
     BlockerCallout,
     BlockIsolationStats,
     BlockSummary,
@@ -35,7 +35,7 @@ from vball_analyser.models import (
     StudioSessionSummary,
     ZoneSetWindowStats,
 )
-from vball_analyser.setter import Touch
+from haiq_lab.setter import Touch
 
 # COCO 17 keypoint indices
 NOSE = 0

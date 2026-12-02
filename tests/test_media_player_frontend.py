@@ -7,8 +7,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from vball_analyser.app import create_app
-from vball_analyser.config import AppConfig, STATIC_DIR
+from haiq_lab.app import create_app
+from haiq_lab.config import AppConfig, STATIC_DIR
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -84,11 +84,11 @@ def test_single_video_element_and_media_player_slots(tmp_path: Path) -> None:
 
         res = client.get("/static/media_player.js")
         assert res.status_code == 200
-        assert "VBallMediaPlayer" in res.text
+        assert "HaiQMediaPlayer" in res.text
 
         cal_res = client.get("/static/camera_calibration.js")
         assert cal_res.status_code == 200
-        assert "VBallCameraCalibration" in cal_res.text
+        assert "HaiQCameraCalibration" in cal_res.text
 
 
 def test_js_syntax_and_media_player_node_unit_tests() -> None:

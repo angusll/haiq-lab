@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from scipy.optimize import least_squares
 
-from vball_analyser.models import CalibrationLandmark, CameraCalibration
+from haiq_lab.models import CalibrationLandmark, CameraCalibration
 
 COURT_WIDTH_M = 9.0
 COURT_HALF_LENGTH_M = 9.0

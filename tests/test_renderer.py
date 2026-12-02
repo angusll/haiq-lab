@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vball_analyser.calibration import auto_detect_net_tape
-from vball_analyser.detector import SyntheticColorPredictor, analyse_play_window
-from vball_analyser.renderer import _hud_text, draw_play_overlays, export_annotated_play_mp4
-from vball_analyser.video_io import iter_video_frames, probe_video
+from haiq_lab.calibration import auto_detect_net_tape
+from haiq_lab.detector import SyntheticColorPredictor, analyse_play_window
+from haiq_lab.renderer import _hud_text, draw_play_overlays, export_annotated_play_mp4
+from haiq_lab.video_io import iter_video_frames, probe_video
 
 
 def test_export_annotated_play_mp4_with_contact_freeze(

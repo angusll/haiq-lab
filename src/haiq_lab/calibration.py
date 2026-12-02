@@ -8,8 +8,8 @@ from typing import Literal
 import cv2
 import numpy as np
 
-from vball_analyser.camera_calibration import project_image_to_net
-from vball_analyser.models import CameraCalibration, NetCalibration, Point2D
+from haiq_lab.camera_calibration import project_image_to_net
+from haiq_lab.models import CameraCalibration, NetCalibration, Point2D
 
 
 def tape_y_at(cal: NetCalibration, x: float) -> float:

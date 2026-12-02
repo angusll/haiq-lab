@@ -7,14 +7,14 @@ import random
 import numpy as np
 import pytest
 
-from vball_analyser.camera_calibration import (
+from haiq_lab.camera_calibration import (
     REQUIRED_LANDMARK_KEYS,
     landmark_world_point,
     project_world_to_image,
     solve_camera_calibration,
 )
-from vball_analyser.models import BallDetection, CalibrationLandmark, NetCalibration, Point2D
-from vball_analyser.trajectory import fit_setting_path
+from haiq_lab.models import BallDetection, CalibrationLandmark, NetCalibration, Point2D
+from haiq_lab.trajectory import fit_setting_path
 
 
 def test_fit_setting_path_rejects_stray_balls_and_truncates_at_spike() -> None:

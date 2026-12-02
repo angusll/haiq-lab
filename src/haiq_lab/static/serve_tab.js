@@ -153,7 +153,7 @@
   }
 
   function sharedApi() {
-    return window.VBallShared;
+    return window.HaiQShared;
   }
 
   function mediaPlayer() {
@@ -161,7 +161,7 @@
   }
 
   function camCalApi() {
-    return typeof window !== "undefined" ? window.VBallCameraCalibration || null : null;
+    return typeof window !== "undefined" ? window.HaiQCameraCalibration || null : null;
   }
 
   function isCalibrating() {
@@ -2456,7 +2456,7 @@
     }
   }
 
-  window.VBallServeTab = {
+  window.HaiQServeTab = {
     onTabActivated: () => {
       ensureInit();
     },

@@ -1457,10 +1457,10 @@
   };
 
   if (typeof window !== "undefined") {
-    window.VBallCameraCalibration = api;
+    window.HaiQCameraCalibration = api;
   }
   if (typeof globalThis !== "undefined") {
-    globalThis.VBallCameraCalibration = api;
+    globalThis.HaiQCameraCalibration = api;
   }
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

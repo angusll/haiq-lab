@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser.models import (
+from haiq_lab.models import (
     BallDetection,
     CourtCalibration,
     NetCalibration,
@@ -18,8 +18,8 @@ from vball_analyser.models import (
     PoseFrame,
     VideoMetadata,
 )
-from vball_analyser.serve_detector import PRE_SERVE_OFFSET_S, detect_serve_events, extract_foot_point
-from vball_analyser.serve_geometry import compute_court_homography, project_court_to_image
+from haiq_lab.serve_detector import PRE_SERVE_OFFSET_S, detect_serve_events, extract_foot_point
+from haiq_lab.serve_geometry import compute_court_homography, project_court_to_image
 
 
 def _test_calibration() -> CourtCalibration:
@@ -699,7 +699,7 @@ class _RecordingServePredictor(FakeServePredictor):
 
 @pytest.fixture(scope="module")
 def long_serve_clip(tmp_path_factory) -> tuple[Path, VideoMetadata]:
-    from vball_analyser.video_io import probe_video
+    from haiq_lab.video_io import probe_video
 
     path = tmp_path_factory.mktemp("serve_long") / "long.mp4"
     make_synthetic_baseline_video(path, duration_s=30.0, fps=10)
@@ -707,7 +707,7 @@ def long_serve_clip(tmp_path_factory) -> tuple[Path, VideoMetadata]:
 
 
 def test_candidate_windows_only_scan_inside_ranges(long_serve_clip) -> None:
-    from vball_analyser.serve_detector import _extract_candidate_windows
+    from haiq_lab.serve_detector import _extract_candidate_windows
 
     path, meta = long_serve_clip
     net_cal = NetCalibration(left_point=Point2D(x=200.0, y=300.0), right_point=Point2D(x=1000.0, y=300.0))
@@ -718,7 +718,7 @@ def test_candidate_windows_only_scan_inside_ranges(long_serve_clip) -> None:
 
 
 def test_candidate_windows_short_range_returns_range(long_serve_clip) -> None:
-    from vball_analyser.serve_detector import _extract_candidate_windows
+    from haiq_lab.serve_detector import _extract_candidate_windows
 
     path, meta = long_serve_clip
     net_cal = NetCalibration(left_point=Point2D(x=200.0, y=300.0), right_point=Point2D(x=1000.0, y=300.0))
@@ -846,9 +846,9 @@ def test_late_entering_receiver_track_fallback_and_unmeasured_short_track(tmp_pa
 
 
 def _make_steep_corner_camera() -> tuple["CameraCalibration", CourtCalibration]:
-    from vball_analyser.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point, solve_camera_calibration
-    from vball_analyser.models import CalibrationLandmark
-    from vball_analyser.serve_geometry import court_calibration_from_camera
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point, solve_camera_calibration
+    from haiq_lab.models import CalibrationLandmark
+    from haiq_lab.serve_geometry import court_calibration_from_camera
 
     width, height, f_px = 1280, 720, 850.0
     c_w = np.array([13.0, -8.5, 3.0], dtype=np.float64)
@@ -873,9 +873,9 @@ def _make_steep_corner_camera() -> tuple["CameraCalibration", CourtCalibration]:
 
 
 def test_steep_corner_camera_3d_reclassifies_blocker_and_keeps_near_front_row(tmp_path: Path) -> None:
-    from vball_analyser.biomechanics import classify_court_sides
-    from vball_analyser.camera_calibration import project_world_to_image
-    from vball_analyser.serve_detector import (
+    from haiq_lab.biomechanics import classify_court_sides
+    from haiq_lab.camera_calibration import project_world_to_image
+    from haiq_lab.serve_detector import (
         _proxy_net_calibration,
         _reclassify_tracks_with_homography,
     )

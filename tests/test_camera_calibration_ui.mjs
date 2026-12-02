@@ -9,7 +9,7 @@ const CAMERA_CAL_PATH = path.resolve(
   import.meta.dirname,
   "..",
   "src",
-  "vball_analyser",
+  "haiq_lab",
   "static",
   "camera_calibration.js"
 );
@@ -172,7 +172,7 @@ function loadCameraCalibrationModule() {
   };
   sandbox.globalThis = sandbox;
   vm.runInNewContext(code, sandbox, { filename: "camera_calibration.js" });
-  return { api: windowFake.VBallCameraCalibration, documentFake: docFake };
+  return { api: windowFake.HaiQCameraCalibration, documentFake: docFake };
 }
 
 function makeSampleCalibration(overrides = {}) {

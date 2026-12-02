@@ -4,9 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
-const APP_PATH = path.resolve(import.meta.dirname, "..", "src", "vball_analyser", "static", "app.js");
-const CAL_PATH = path.resolve(import.meta.dirname, "..", "src", "vball_analyser", "static", "camera_calibration.js");
-const SERVE_TAB_PATH = path.resolve(import.meta.dirname, "..", "src", "vball_analyser", "static", "serve_tab.js");
+const APP_PATH = path.resolve(import.meta.dirname, "..", "src", "haiq_lab", "static", "app.js");
+const CAL_PATH = path.resolve(import.meta.dirname, "..", "src", "haiq_lab", "static", "camera_calibration.js");
+const SERVE_TAB_PATH = path.resolve(import.meta.dirname, "..", "src", "haiq_lab", "static", "serve_tab.js");
 
 function makeClassList(initial = []) {
   const set = new Set(initial);
@@ -216,7 +216,7 @@ async function makeHarness(mutate = () => {}) {
     getSessionId: () => "s1", pause() {}, getCurrentFrame: () => 0, jumpToFrame() {}, getCurrentTime: () => 0,
     onRangesChange() {}, getRanges: () => [], confirmWholeVideo: async () => true,
   };
-  const windowFake = { VBallMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } } };
+  const windowFake = { HaiQMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } } };
   const sandbox = {
     window: windowFake, document: doc, fetch: backend.fetchFake, console,
     setTimeout: () => 1, clearTimeout() {},
@@ -461,8 +461,8 @@ test("Unified camera calibration dock, mandatory gating, net height re-preview, 
 
   const serveTabNotifications = [];
   const windowFake = {
-    VBallMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } },
-    VBallServeTab: { onCameraCalibrationUpdated: (res) => serveTabNotifications.push(res) },
+    HaiQMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } },
+    HaiQServeTab: { onCameraCalibrationUpdated: (res) => serveTabNotifications.push(res) },
   };
   const sandbox = {
     window: windowFake, document: doc, fetch: fetchFake, console,
@@ -731,7 +731,7 @@ test("Calibrating from Serve tab updates Studio immediately, and dock Undo/Reset
     addEventListener() {},
     setInterval: () => 1,
     clearInterval() {},
-    VBallMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } },
+    HaiQMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } },
   };
   const sandbox = {
     window: windowFake, document: doc, fetch: fetchFake, console,

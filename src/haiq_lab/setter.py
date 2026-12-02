@@ -5,8 +5,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
-from vball_analyser.calibration import tape_y_at
-from vball_analyser.models import BallDetection, NetCalibration, PlayerTrack, PoseFrame
+from haiq_lab.calibration import tape_y_at
+from haiq_lab.models import BallDetection, NetCalibration, PlayerTrack, PoseFrame
 
 POST_PASS_MAX_DURATION_S = 2.6
 MIN_PASS_FLIGHT_S = 0.25

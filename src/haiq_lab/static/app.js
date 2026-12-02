@@ -98,10 +98,10 @@ const els = {
   sessionSummaryContainer: document.getElementById("sessionSummaryContainer"),
 };
 
-const mediaPlayer = new window.VBallMediaPlayer.MediaPlayer(els.mediaPlayerRoot);
+const mediaPlayer = new window.HaiQMediaPlayer.MediaPlayer(els.mediaPlayerRoot);
 
 function camCalApi() {
-  return typeof window !== "undefined" ? window.VBallCameraCalibration || null : null;
+  return typeof window !== "undefined" ? window.HaiQCameraCalibration || null : null;
 }
 
 function formatApiErrorDetail(detail, fallback = "Request failed") {
@@ -391,11 +391,11 @@ async function ensureSessionWireframe(sessionId) {
 }
 
 function notifyServeCalibrationUpdated(result) {
-  if (window.VBallServeTab && typeof window.VBallServeTab.onCameraCalibrationUpdated === "function") {
-    window.VBallServeTab.onCameraCalibrationUpdated(result);
+  if (window.HaiQServeTab && typeof window.HaiQServeTab.onCameraCalibrationUpdated === "function") {
+    window.HaiQServeTab.onCameraCalibrationUpdated(result);
   }
   if (typeof CustomEvent === "function" && typeof window.dispatchEvent === "function") {
-    window.dispatchEvent(new CustomEvent("vball:camera-calibration-saved", { detail: result }));
+    window.dispatchEvent(new CustomEvent("haiq:camera-calibration-saved", { detail: result }));
   }
 }
 
@@ -418,8 +418,8 @@ function handleCalibrationCancelled() {
     syncNetHeightSelects(getEffectiveNetHeightM(state.session));
   }
   syncControlsDisabledState();
-  if (window.VBallServeTab && typeof window.VBallServeTab.onCalibrationCancelled === "function") {
-    window.VBallServeTab.onCalibrationCancelled();
+  if (window.HaiQServeTab && typeof window.HaiQServeTab.onCalibrationCancelled === "function") {
+    window.HaiQServeTab.onCalibrationCancelled();
   }
 }
 
@@ -1776,8 +1776,8 @@ async function submitVideoFile(file) {
     cancelCameraCalibration();
     setInteractiveMode(false);
     if (els.loadDialog.open) els.loadDialog.close();
-    if (isServeMode && window.VBallServeTab && typeof window.VBallServeTab.onVideoLoaded === "function") {
-      await window.VBallServeTab.onVideoLoaded(sess);
+    if (isServeMode && window.HaiQServeTab && typeof window.HaiQServeTab.onVideoLoaded === "function") {
+      await window.HaiQServeTab.onVideoLoaded(sess);
     } else {
       applySession(sess, true);
     }
@@ -1903,12 +1903,12 @@ function setupEventListeners() {
     }
     if (isServe) {
       mediaPlayer.pause();
-      if (window.VBallServeTab && typeof window.VBallServeTab.onTabActivated === "function") {
-        window.VBallServeTab.onTabActivated();
+      if (window.HaiQServeTab && typeof window.HaiQServeTab.onTabActivated === "function") {
+        window.HaiQServeTab.onTabActivated();
       }
     } else {
-      if (window.VBallServeTab && typeof window.VBallServeTab.onTabDeactivated === "function") {
-        window.VBallServeTab.onTabDeactivated();
+      if (window.HaiQServeTab && typeof window.HaiQServeTab.onTabDeactivated === "function") {
+        window.HaiQServeTab.onTabDeactivated();
       }
       mediaPlayer.mountTo(els.studioPlayerSlot, studioAdapter);
       if (mediaPlayer.hasVideo()) {
@@ -1929,7 +1929,7 @@ function setupEventListeners() {
     btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab") || "studio"));
   });
 
-  window.VBallShared = {
+  window.HaiQShared = {
     apiPostJson,
     fetchCsrf,
     openLoadModalForServeTab: () => openModal("serve"),
@@ -2024,8 +2024,8 @@ function setupEventListeners() {
       cancelCameraCalibration();
       setInteractiveMode(false);
       els.loadDialog.close();
-      if (isServeMode && window.VBallServeTab && typeof window.VBallServeTab.onVideoLoaded === "function") {
-        await window.VBallServeTab.onVideoLoaded(sess);
+      if (isServeMode && window.HaiQServeTab && typeof window.HaiQServeTab.onVideoLoaded === "function") {
+        await window.HaiQServeTab.onVideoLoaded(sess);
       } else {
         applySession(sess, true);
       }

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from vball_analyser.calibration import (
+from haiq_lab.calibration import (
     auto_detect_net_tape,
     classify_attack_zone,
     cm_per_px,
@@ -19,14 +19,14 @@ from vball_analyser.calibration import (
     normalized_net_u,
     tape_y_at,
 )
-from vball_analyser.camera_calibration import (
+from haiq_lab.camera_calibration import (
     REQUIRED_LANDMARK_KEYS,
     landmark_world_point,
     project_world_to_image,
     solve_camera_calibration,
 )
-from vball_analyser.models import CalibrationLandmark, CameraCalibration, NetCalibration, Point2D
-from vball_analyser.video_io import iter_video_frames
+from haiq_lab.models import CalibrationLandmark, CameraCalibration, NetCalibration, Point2D
+from haiq_lab.video_io import iter_video_frames
 
 
 def test_tilted_calibration_interpolation_and_zones() -> None:

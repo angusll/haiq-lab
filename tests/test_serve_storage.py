@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vball_analyser.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
-from vball_analyser.serve_storage import ServeSessionStore
+from haiq_lab.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
+from haiq_lab.serve_storage import ServeSessionStore
 
 
 def test_serve_store_crud_and_snapshot_isolation(tmp_path: Path) -> None:
@@ -359,8 +359,8 @@ def test_slot_label_inference_manual_override_and_formation_update(tmp_path: Pat
 def test_sync_camera_calibration_updates_linked_serve_sessions(tmp_path: Path) -> None:
     import numpy as np
 
-    from vball_analyser.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point, solve_camera_calibration
-    from vball_analyser.models import CalibrationLandmark
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point, solve_camera_calibration
+    from haiq_lab.models import CalibrationLandmark
 
     width, height, f_px = 1920, 1080, 1400.0
     c_w = np.array([4.5, -13.0, 2.2], dtype=np.float64)

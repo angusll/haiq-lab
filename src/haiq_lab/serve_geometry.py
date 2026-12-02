@@ -8,7 +8,7 @@ from typing import Literal
 import cv2
 import numpy as np
 
-from vball_analyser.models import (
+from haiq_lab.models import (
     CameraCalibration,
     CourtCalibration,
     PasserPosition,

@@ -11,15 +11,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from vball_analyser.biomechanics import (
+from haiq_lab.biomechanics import (
     analyse_play_full,
     build_contact_candidates,
     classify_court_sides,
     compute_studio_session_summary,
 )
-from vball_analyser.calibration import classify_attack_zone, height_above_tape
-from vball_analyser.camera_calibration import solve_camera_calibration
-from vball_analyser.models import (
+from haiq_lab.calibration import classify_attack_zone, height_above_tape
+from haiq_lab.camera_calibration import solve_camera_calibration
+from haiq_lab.models import (
     AnalysisSession,
     BallDetection,
     CalibrationLandmark,
@@ -27,9 +27,9 @@ from vball_analyser.models import (
     PlayAnalysis,
     Point2D,
 )
-from vball_analyser.setter import detect_setter_touches
-from vball_analyser.trajectory import fit_setting_path
-from vball_analyser.video_io import extract_keyframe_jpeg
+from haiq_lab.setter import detect_setter_touches
+from haiq_lab.trajectory import fit_setting_path
+from haiq_lab.video_io import extract_keyframe_jpeg
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 

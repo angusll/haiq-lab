@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from vball_analyser.camera_calibration import (
+from haiq_lab.camera_calibration import (
     OPTIONAL_LANDMARK_KEYS,
     REQUIRED_LANDMARK_KEYS,
     calibration_quality,
@@ -18,7 +18,7 @@ from vball_analyser.camera_calibration import (
     project_world_to_image,
     solve_camera_calibration,
 )
-from vball_analyser.models import (
+from haiq_lab.models import (
     AnalysisSession,
     CalibrationLandmark,
     CourtCalibration,

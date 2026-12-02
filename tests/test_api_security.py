@@ -8,10 +8,10 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser.config import PROJECT_ROOT, STATIC_DIR, AppConfig
-from vball_analyser.detector import SyntheticColorPredictor, analyse_play_window
-from vball_analyser.app import create_app
-from vball_analyser.storage import SessionStore
+from haiq_lab.config import PROJECT_ROOT, STATIC_DIR, AppConfig
+from haiq_lab.detector import SyntheticColorPredictor, analyse_play_window
+from haiq_lab.app import create_app
+from haiq_lab.storage import SessionStore
 
 
 def _make_test_client(tmp_path: Path, max_upload_bytes: int = 50 * 1024 * 1024) -> tuple[TestClient, AppConfig]:
@@ -19,7 +19,7 @@ def _make_test_client(tmp_path: Path, max_upload_bytes: int = 50 * 1024 * 1024) 
     allowed_dir.mkdir(parents=True, exist_ok=True)
     cfg = AppConfig(
         data_dir=tmp_path / "data",
-        secret_file=tmp_path / ".vball_secret",
+        secret_file=tmp_path / ".haiq_secret",
         allowed_local_dirs=(allowed_dir,),
         max_upload_bytes=max_upload_bytes,
     )
@@ -110,7 +110,7 @@ def _synthetic_landmarks_payload(
 ) -> list[dict]:
     import numpy as np
 
-    from vball_analyser.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
 
     c_w = np.array([4.5, -11.0, 3.3], dtype=np.float64)
     target = np.array([4.5, 0.0, 1.2], dtype=np.float64)
@@ -323,7 +323,7 @@ def test_static_frontend_and_backend_security_hygiene() -> None:
     assert "<script>" not in index_html
     assert "style=" not in index_html
 
-    src_dir = PROJECT_ROOT / "src" / "vball_analyser"
+    src_dir = PROJECT_ROOT / "src" / "haiq_lab"
     for py_file in src_dir.glob("*.py"):
         text = py_file.read_text(encoding="utf-8")
         assert "0.0.0.0" not in text, f"Server must never bind 0.0.0.0 ({py_file.name})"
@@ -332,28 +332,38 @@ def test_static_frontend_and_backend_security_hygiene() -> None:
 def test_app_config_host_port_env_override(monkeypatch) -> None:
     import pytest
 
-    monkeypatch.delenv("VBALL_HOST", raising=False)
-    monkeypatch.delenv("VBALL_PORT", raising=False)
+    for var in ("HAIQ_HOST", "HAIQ_PORT", "VBALL_HOST", "VBALL_PORT"):
+        monkeypatch.delenv(var, raising=False)
     default_cfg = AppConfig()
     assert default_cfg.bind_host == "127.0.0.1"
     assert default_cfg.default_port == 8081
 
     # Blank / whitespace values fall back cleanly to defaults
-    monkeypatch.setenv("VBALL_HOST", "   ")
-    monkeypatch.setenv("VBALL_PORT", "  ")
+    monkeypatch.setenv("HAIQ_HOST", "   ")
+    monkeypatch.setenv("HAIQ_PORT", "  ")
     blank_cfg = AppConfig()
     assert blank_cfg.bind_host == "127.0.0.1"
     assert blank_cfg.default_port == 8081
 
+    # Legacy VBALL_* aliases still work when HAIQ_* is unset
+    monkeypatch.delenv("HAIQ_HOST", raising=False)
+    monkeypatch.delenv("HAIQ_PORT", raising=False)
     monkeypatch.setenv("VBALL_HOST", "0.0.0.0")
-    monkeypatch.setenv("VBALL_PORT", "9090")
+    monkeypatch.setenv("VBALL_PORT", "9091")
+    legacy_cfg = AppConfig()
+    assert legacy_cfg.bind_host == "0.0.0.0"
+    assert legacy_cfg.default_port == 9091
+
+    # HAIQ_* takes precedence over legacy VBALL_*
+    monkeypatch.setenv("HAIQ_HOST", "127.0.0.2")
+    monkeypatch.setenv("HAIQ_PORT", "9090")
     override_cfg = AppConfig()
-    assert override_cfg.bind_host == "0.0.0.0"
+    assert override_cfg.bind_host == "127.0.0.2"
     assert override_cfg.default_port == 9090
 
     for bad_port in ("not-a-port", "0", "70000"):
-        monkeypatch.setenv("VBALL_PORT", bad_port)
-        with pytest.raises(ValueError, match="VBALL_PORT"):
+        monkeypatch.setenv("HAIQ_PORT", bad_port)
+        with pytest.raises(ValueError, match="HAIQ_PORT"):
             AppConfig()
 
 

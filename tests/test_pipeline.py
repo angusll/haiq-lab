@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser.calibration import auto_detect_net_tape
+from haiq_lab.calibration import auto_detect_net_tape
 from types import SimpleNamespace
-from vball_analyser.detector import (
+from haiq_lab.detector import (
     SyntheticColorPredictor,
     YoloGpuPredictor,
     analyse_play_window,
@@ -20,9 +20,9 @@ from vball_analyser.detector import (
     detect_inference_device,
     scan_candidate_plays,
 )
-from vball_analyser.models import AnalysisSession, Point2D
-from vball_analyser.storage import SessionStore
-from vball_analyser.video_io import iter_video_frames, probe_video
+from haiq_lab.models import AnalysisSession, Point2D
+from haiq_lab.storage import SessionStore
+from haiq_lab.video_io import iter_video_frames, probe_video
 
 
 def test_short_clip_direct_pipeline_and_cached_overrides(
@@ -190,6 +190,7 @@ def test_yolo_gpu_smoke_on_synthetic_clip(synthetic_clip: tuple[Path, dict]) -> 
 
 
 def test_detect_inference_device_priority_and_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HAIQ_DEVICE", raising=False)
     monkeypatch.delenv("VBALL_DEVICE", raising=False)
 
     def _fake_torch(*, cuda: bool = False, xpu: bool = False, mps: bool = False) -> object:
@@ -204,8 +205,13 @@ def test_detect_inference_device_priority_and_override(monkeypatch: pytest.Monke
     assert detect_inference_device(_fake_torch(cuda=False, xpu=False, mps=True)) == "mps"
     assert detect_inference_device(_fake_torch(cuda=False, xpu=False, mps=False)) == "cpu"
 
+    # Legacy VBALL_DEVICE fallback still works
     monkeypatch.setenv("VBALL_DEVICE", "mps")
     assert detect_inference_device(_fake_torch(cuda=True)) == "mps"
+
+    # HAIQ_DEVICE takes precedence over VBALL_DEVICE
+    monkeypatch.setenv("HAIQ_DEVICE", "cpu")
+    assert detect_inference_device(_fake_torch(cuda=True)) == "cpu"
 
 
 def test_predictor_device_batch_defaults_and_weight_resolution(tmp_path: Path) -> None:
@@ -257,8 +263,8 @@ def test_predictor_device_batch_defaults_and_weight_resolution(tmp_path: Path) -
 def test_detect_high_arc_motion_balls_recovers_above_net_dropouts() -> None:
     import cv2
     import numpy as np
-    from vball_analyser.detector import _detect_high_arc_motion_balls
-    from vball_analyser.models import NetCalibration
+    from haiq_lab.detector import _detect_high_arc_motion_balls
+    from haiq_lab.models import NetCalibration
 
     cal = NetCalibration(left_point=Point2D(x=180.0, y=220.0), right_point=Point2D(x=980.0, y=220.0), is_manual=True)
     frames = []
@@ -279,8 +285,8 @@ def test_detect_high_arc_motion_balls_recovers_above_net_dropouts() -> None:
 
 def test_yolo_predictor_skips_vfr_duplicates_and_conditional_tiling() -> None:
     import numpy as np
-    from vball_analyser.detector import _find_unique_frame_indices
-    from vball_analyser.models import NetCalibration
+    from haiq_lab.detector import _find_unique_frame_indices
+    from haiq_lab.models import NetCalibration
 
     cal = NetCalibration(left_point=Point2D(x=100.0, y=200.0), right_point=Point2D(x=540.0, y=200.0), is_manual=True)
 
@@ -381,8 +387,8 @@ def test_yolo_predictor_skips_vfr_duplicates_and_conditional_tiling() -> None:
 def test_yolo_predictor_warmup_and_app_startup_preload(tmp_path: Path) -> None:
     import threading
     from fastapi.testclient import TestClient
-    from vball_analyser.app import create_app
-    from vball_analyser.config import AppConfig
+    from haiq_lab.app import create_app
+    from haiq_lab.config import AppConfig
 
     # 1. YoloGpuPredictor.warmup() runs a dummy pass on both det and pose models
     calls: list[tuple[str, dict]] = []
@@ -467,7 +473,7 @@ def test_scan_candidate_plays_short_range_returns_range(long_clip: Path) -> None
 
 
 def test_scan_candidate_plays_nvdec_uses_range_length(long_clip: Path, monkeypatch) -> None:
-    import vball_analyser.detector as detector_mod
+    import haiq_lab.detector as detector_mod
 
     seen: list[int] = []
     monkeypatch.setattr(detector_mod, "should_use_nvdec", lambda n: seen.append(n) or False)
@@ -544,7 +550,7 @@ def test_concurrent_analysis_write_and_mode_update_do_not_lose_changes(tmp_path:
     import threading
     import time
 
-    from vball_analyser.models import NetCalibration, VideoMetadata
+    from haiq_lab.models import NetCalibration, VideoMetadata
 
     store = SessionStore(tmp_path / "sessions")
     sid = "sess_race"
@@ -600,8 +606,8 @@ def _make_synthetic_landmarks(
 ) -> list:
     import numpy as np
 
-    from vball_analyser.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
-    from vball_analyser.models import CalibrationLandmark
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
+    from haiq_lab.models import CalibrationLandmark
 
     c_w = np.array([cam_pos[0], -cam_pos[1], cam_pos[2]], dtype=np.float64)
     target = np.array([look_at[0], -look_at[1], look_at[2]], dtype=np.float64)
@@ -659,8 +665,8 @@ def test_save_camera_calibration_updates_net_and_recomputes_cached_plays(
         raise AssertionError("YOLO / video re-detection must not be invoked during cached recalibration")
 
     monkeypatch.setattr(YoloGpuPredictor, "__init__", _forbid_yolo)
-    monkeypatch.setattr("vball_analyser.detector.analyse_play_window", _forbid_yolo)
-    monkeypatch.setattr("vball_analyser.detector.scan_candidate_plays", _forbid_yolo)
+    monkeypatch.setattr("haiq_lab.detector.analyse_play_window", _forbid_yolo)
+    monkeypatch.setattr("haiq_lab.detector.scan_candidate_plays", _forbid_yolo)
 
     landmarks = _make_synthetic_landmarks(meta.width, meta.height, net_height_m=2.43)
     lm_map = {lm.key: lm for lm in landmarks}
@@ -682,7 +688,7 @@ def test_save_camera_calibration_updates_net_and_recomputes_cached_plays(
 
 
 def test_legacy_session_json_without_camera_calibration_loads_cleanly(tmp_path: Path) -> None:
-    from vball_analyser.models import NetCalibration, VideoMetadata
+    from haiq_lab.models import NetCalibration, VideoMetadata
 
     store = SessionStore(tmp_path / "sessions")
     sid = "sess_legacy_cam"
@@ -708,7 +714,7 @@ def test_legacy_session_json_without_camera_calibration_loads_cleanly(tmp_path: 
 def test_detector_passes_camera_cal_to_play_analysis(
     synthetic_clip: tuple[Path, dict], tmp_path: Path
 ) -> None:
-    from vball_analyser.camera_calibration import solve_camera_calibration
+    from haiq_lab.camera_calibration import solve_camera_calibration
 
     clip_path, _gt = synthetic_clip
     meta = probe_video(clip_path)
@@ -751,8 +757,8 @@ def test_detector_passes_camera_cal_to_play_analysis(
 
 def test_save_camera_calibration_reclassifies_cached_track_court_sides(tmp_path: Path) -> None:
     """Upgrading or recalibrating a session in 3D updates persisted play.tracks[i].court_side on disk."""
-    from vball_analyser.camera_calibration import project_world_to_image, solve_camera_calibration
-    from vball_analyser.models import NetCalibration, PlayAnalysis, PlayerTrack, PoseFrame, VideoMetadata
+    from haiq_lab.camera_calibration import project_world_to_image, solve_camera_calibration
+    from haiq_lab.models import NetCalibration, PlayAnalysis, PlayerTrack, PoseFrame, VideoMetadata
 
     width, height = 1920, 1080
     fps = 30.0

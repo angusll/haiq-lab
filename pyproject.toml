@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "vball-analyser"
+name = "haiq-lab"
 version = "0.1.0"
 description = "Volleyball baseline training analyser with two-pass GPU vision pipeline and interactive canvas review studio"
 readme = "README.md"
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-vball-analyser = "vball_analyser.app:main"
+haiq-lab = "haiq_lab.app:main"
 
 [project.optional-dependencies]
 tensorrt = [
@@ -34,7 +34,7 @@ tensorrt = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/vball_analyser"]
+packages = ["src/haiq_lab"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,6 +1,7 @@
 .venv/
 .superpowers/
 data/
+.haiq_secret
 .vball_secret
 *.pt
 *.engine

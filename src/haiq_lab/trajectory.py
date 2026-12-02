@@ -8,8 +8,8 @@ import random
 import numpy as np
 from scipy.optimize import least_squares
 
-from vball_analyser.calibration import height_above_tape, net_span_px, tape_y_at
-from vball_analyser.models import BallDetection, CameraCalibration, NetCalibration, Point2D, SetTrajectory
+from haiq_lab.calibration import height_above_tape, net_span_px, tape_y_at
+from haiq_lab.models import BallDetection, CameraCalibration, NetCalibration, Point2D, SetTrajectory
 
 _MIN_GRAVITY_PX_S2 = 120.0
 _MAX_GRAVITY_PX_S2 = 5000.0

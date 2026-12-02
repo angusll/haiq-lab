@@ -7,20 +7,20 @@ import math
 import numpy as np
 import pytest
 
-from vball_analyser.biomechanics import (
+from haiq_lab.biomechanics import (
     analyse_play_full,
     analyse_play_mechanics,
     classify_court_sides,
     compute_studio_session_summary,
     smooth_pose_tracks,
 )
-from vball_analyser.camera_calibration import (
+from haiq_lab.camera_calibration import (
     REQUIRED_LANDMARK_KEYS,
     landmark_world_point,
     project_world_to_image,
     solve_camera_calibration,
 )
-from vball_analyser.models import (
+from haiq_lab.models import (
     BallDetection,
     BlockSummary,
     CalibrationLandmark,

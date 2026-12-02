@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from vball_analyser.models import BallDetection, NetCalibration, PlayerTrack, Point2D, PoseFrame
-from vball_analyser.setter import detect_setter_touches, find_first_touch, find_setter_touch
-from vball_analyser.trajectory import fit_setting_path
+from haiq_lab.models import BallDetection, NetCalibration, PlayerTrack, Point2D, PoseFrame
+from haiq_lab.setter import detect_setter_touches, find_first_touch, find_setter_touch
+from haiq_lab.trajectory import fit_setting_path
 
 FPS = 30.0
 NET_TAPE_Y = 300.0
