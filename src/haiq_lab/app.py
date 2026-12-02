@@ -18,18 +18,18 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from vball_analyser.calibration import auto_detect_net_tape
-from vball_analyser.config import DEFAULT_CONFIG, STATIC_DIR, AppConfig
-from vball_analyser.detector import (
+from haiq_lab.calibration import auto_detect_net_tape
+from haiq_lab.config import DEFAULT_CONFIG, STATIC_DIR, AppConfig
+from haiq_lab.detector import (
     FramePredictor,
     YoloGpuPredictor,
     analyse_play_window,
     analyse_play_windows_shared,
     scan_candidate_plays,
 )
-from vball_analyser.models import AnalysisSession, CourtCalibration, PasserPosition, Point2D, ServeSession, TimeRange
-from vball_analyser.renderer import export_annotated_play_mp4
-from vball_analyser.security import (
+from haiq_lab.models import AnalysisSession, CourtCalibration, PasserPosition, Point2D, ServeSession, TimeRange
+from haiq_lab.renderer import export_annotated_play_mp4
+from haiq_lab.security import (
     ALLOWED_HTTP_METHODS,
     SECURITY_HEADERS,
     SESSION_COOKIE_NAME,
@@ -38,15 +38,15 @@ from vball_analyser.security import (
     resolve_secret_key,
     validate_local_video_path,
 )
-from vball_analyser.serve_detector import detect_serve_events
-from vball_analyser.serve_geometry import (
+from haiq_lab.serve_detector import detect_serve_events
+from haiq_lab.serve_geometry import (
     compute_distribution_summary,
     compute_receive_summary,
     interpolate_court_from_net,
 )
-from vball_analyser.serve_storage import ServeSessionStore
-from vball_analyser.storage import SessionStore, validate_safe_id
-from vball_analyser.video_io import (
+from haiq_lab.serve_storage import ServeSessionStore
+from haiq_lab.storage import SessionStore, validate_safe_id
+from haiq_lab.video_io import (
     ensure_web_playable_mp4,
     iter_video_frames,
     normalize_ranges,
@@ -231,7 +231,7 @@ def create_app(
             task.cancel()
 
     app = FastAPI(
-        title="VBall Analyser — Baseline Studio",
+        title="HaiQ Lab — Baseline Studio",
         version="0.1.0",
         docs_url=None,
         redoc_url=None,

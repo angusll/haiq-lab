@@ -17,15 +17,15 @@ from typing import Any, Callable, Literal, Protocol
 import cv2
 import numpy as np
 
-from vball_analyser.biomechanics import (
+from haiq_lab.biomechanics import (
     _jump_impulse_px,
     analyse_play_full,
     build_contact_candidates,
     classify_court_sides,
 )
-from vball_analyser.calibration import classify_attack_zone, tape_y_at
-from vball_analyser.config import DEFAULT_CONFIG
-from vball_analyser.models import (
+from haiq_lab.calibration import classify_attack_zone, tape_y_at
+from haiq_lab.config import DEFAULT_CONFIG
+from haiq_lab.models import (
     BallDetection,
     NetCalibration,
     PlayAnalysis,
@@ -34,8 +34,8 @@ from vball_analyser.models import (
     PoseFrame,
     VideoMetadata,
 )
-from vball_analyser.trajectory import fit_setting_path
-from vball_analyser.video_io import (
+from haiq_lab.trajectory import fit_setting_path
+from haiq_lab.video_io import (
     extract_keyframe_jpeg,
     iter_video_frame_batches,
     iter_video_frames,
@@ -64,9 +64,9 @@ class FramePredictor(Protocol):
 def detect_inference_device(torch_module: object | None = None) -> str:
     """Auto-detect the best available accelerator: CUDA (NVIDIA) -> XPU (Intel) -> MPS (Apple) -> CPU.
 
-    Honors the ``VBALL_DEVICE`` environment variable when set (e.g. ``cpu``, ``cuda:0``, ``mps``, ``xpu:0``).
+    Honors ``HAIQ_DEVICE`` (or legacy ``VBALL_DEVICE``) when set (e.g. ``cpu``, ``cuda:0``, ``mps``, ``xpu:0``).
     """
-    override = os.environ.get("VBALL_DEVICE", "").strip()
+    override = os.environ.get("HAIQ_DEVICE", "").strip() or os.environ.get("VBALL_DEVICE", "").strip()
     if override:
         return override
 

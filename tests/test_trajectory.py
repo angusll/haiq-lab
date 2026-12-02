@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import random
 
-from vball_analyser.models import BallDetection, NetCalibration, Point2D
-from vball_analyser.trajectory import fit_setting_path
+from haiq_lab.models import BallDetection, NetCalibration, Point2D
+from haiq_lab.trajectory import fit_setting_path
 
 
 def test_fit_setting_path_rejects_stray_balls_and_truncates_at_spike() -> None:

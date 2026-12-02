@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-from vball_analyser.models import CourtCalibration, PasserPosition, Point2D, ServeEvent, ServeSession
-from vball_analyser.serve_geometry import (
+from haiq_lab.models import CourtCalibration, PasserPosition, Point2D, ServeEvent, ServeSession
+from haiq_lab.serve_geometry import (
     clamp_setter_target,
     classify_serve,
     compute_court_homography,
@@ -21,7 +21,7 @@ from vball_analyser.serve_geometry import (
     normalize_receive_ring_radii,
     score_receive,
 )
-from vball_analyser.storage import validate_safe_id
+from haiq_lab.storage import validate_safe_id
 
 _UNSET: Any = object()
 

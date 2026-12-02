@@ -83,7 +83,7 @@ const els = {
   sessionSummaryContainer: document.getElementById("sessionSummaryContainer"),
 };
 
-const mediaPlayer = new window.VBallMediaPlayer.MediaPlayer(els.mediaPlayerRoot);
+const mediaPlayer = new window.HaiQMediaPlayer.MediaPlayer(els.mediaPlayerRoot);
 
 async function fetchCsrf() {
   const res = await fetch("/api/csrf", { credentials: "same-origin" });
@@ -1447,8 +1447,8 @@ async function submitVideoFile(file) {
     }
     const sess = await res.json();
     if (els.loadDialog.open) els.loadDialog.close();
-    if (isServeMode && window.VBallServeTab && typeof window.VBallServeTab.onVideoLoaded === "function") {
-      await window.VBallServeTab.onVideoLoaded(sess);
+    if (isServeMode && window.HaiQServeTab && typeof window.HaiQServeTab.onVideoLoaded === "function") {
+      await window.HaiQServeTab.onVideoLoaded(sess);
     } else {
       applySession(sess, true);
     }
@@ -1592,12 +1592,12 @@ function setupEventListeners() {
         setInteractiveMode(false, false);
       }
       mediaPlayer.pause();
-      if (window.VBallServeTab && typeof window.VBallServeTab.onTabActivated === "function") {
-        window.VBallServeTab.onTabActivated();
+      if (window.HaiQServeTab && typeof window.HaiQServeTab.onTabActivated === "function") {
+        window.HaiQServeTab.onTabActivated();
       }
     } else {
-      if (window.VBallServeTab && typeof window.VBallServeTab.onTabDeactivated === "function") {
-        window.VBallServeTab.onTabDeactivated();
+      if (window.HaiQServeTab && typeof window.HaiQServeTab.onTabDeactivated === "function") {
+        window.HaiQServeTab.onTabDeactivated();
       }
       mediaPlayer.mountTo(els.studioPlayerSlot, studioAdapter);
       if (mediaPlayer.hasVideo()) {
@@ -1618,7 +1618,7 @@ function setupEventListeners() {
     btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab") || "studio"));
   });
 
-  window.VBallShared = {
+  window.HaiQShared = {
     apiPostJson,
     fetchCsrf,
     openLoadModalForServeTab: () => openModal("serve"),
@@ -1700,8 +1700,8 @@ function setupEventListeners() {
         ...(isServeMode ? {} : { session_mode: els.loadSessionModeSelect.value }),
       });
       els.loadDialog.close();
-      if (isServeMode && window.VBallServeTab && typeof window.VBallServeTab.onVideoLoaded === "function") {
-        await window.VBallServeTab.onVideoLoaded(sess);
+      if (isServeMode && window.HaiQServeTab && typeof window.HaiQServeTab.onVideoLoaded === "function") {
+        await window.HaiQServeTab.onVideoLoaded(sess);
       } else {
         applySession(sess, true);
       }

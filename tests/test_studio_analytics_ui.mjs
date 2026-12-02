@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
-const APP_PATH = path.resolve(import.meta.dirname, "..", "src", "vball_analyser", "static", "app.js");
+const APP_PATH = path.resolve(import.meta.dirname, "..", "src", "haiq_lab", "static", "app.js");
 
 function makeClassList(initial = []) {
   const set = new Set(initial);
@@ -214,7 +214,7 @@ async function makeHarness(mutate = () => {}) {
     getSessionId: () => "s1", pause() {}, getCurrentFrame: () => 0, jumpToFrame() {}, getCurrentTime: () => 0,
     onRangesChange() {}, getRanges: () => [], confirmWholeVideo: async () => true,
   };
-  const windowFake = { VBallMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } } };
+  const windowFake = { HaiQMediaPlayer: { MediaPlayer: function MediaPlayer() { return mp; } } };
   const sandbox = {
     window: windowFake, document: doc, fetch: backend.fetchFake, console,
     setTimeout: () => 1, clearTimeout() {},

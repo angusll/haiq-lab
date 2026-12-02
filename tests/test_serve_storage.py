@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vball_analyser.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
-from vball_analyser.serve_storage import ServeSessionStore
+from haiq_lab.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
+from haiq_lab.serve_storage import ServeSessionStore
 
 
 def test_serve_store_crud_and_snapshot_isolation(tmp_path: Path) -> None:

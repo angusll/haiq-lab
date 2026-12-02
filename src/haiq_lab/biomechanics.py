@@ -6,7 +6,7 @@ import math
 import statistics
 from typing import Literal
 
-from vball_analyser.calibration import (
+from haiq_lab.calibration import (
     cm_per_px,
     compute_pin_distance_m,
     estimated_cm_per_px,
@@ -16,7 +16,7 @@ from vball_analyser.calibration import (
     normalized_net_u,
     tape_y_at,
 )
-from vball_analyser.models import (
+from haiq_lab.models import (
     BlockerCallout,
     BlockIsolationStats,
     BlockSummary,

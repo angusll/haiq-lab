@@ -1,4 +1,6 @@
-# VBall Analyser — Baseline Set & Hit Studio
+# HaiQ Lab — Baseline Set & Hit Studio
+
+> Short for *Haikyū* (Japanese for volleyball) and "High IQ," **HaiQ Lab** is where court intelligence meets data-driven training.
 
 A local, GPU-accelerated volleyball training analyser that breaks down set-and-hit mechanics from single-camera **attacking-side baseline** video—supporting both short single-play clips and long uncut practice or scrimmage recordings.
 
@@ -19,7 +21,7 @@ A local, GPU-accelerated volleyball training analyser that breaks down set-and-h
   - **3-Click Net-Interpolated Calibration** (left/right net antenna tops + near-court sideline point) and **4-Corner Floor** calibration for homography projection onto the receiving court.
   - **Automated Serve Detection:** Detects serves and projects reception spots + pre-serve passer floor snapshots from linked practice videos, while supporting manual click-to-log charting and drag-to-adjust corrections.
 - **Cross-Platform GPU & Batched Inference:**
-  - Auto-detects `cuda`, Apple `mps`, Intel `xpu`, or `cpu` (override via `VBALL_DEVICE`), runs batched `YOLO11` detection/pose passes with CUDA FP16 quantization, and stores weights in `./models` (override via `VBALL_MODELS_DIR`).
+  - Auto-detects `cuda`, Apple `mps`, Intel `xpu`, or `cpu` (override via `HAIQ_DEVICE`), runs batched `YOLO11` detection/pose passes with CUDA FP16 quantization, and stores weights in `./models` (override via `HAIQ_MODELS_DIR`).
 - **Self-Contained Video I/O & MP4 Export (`PyAV`):**
   - Supports `.mp4`, `.mov`, `.mkv`, and `.avi` via browser upload or direct local disk path—no system `ffmpeg` installation required.
   - Exports annotated H.264 `.mp4` play clips with optional `1.5s` contact freeze-frame and matching **Inline Stats** visibility.
@@ -53,7 +55,7 @@ uv venv --python 3.12
 uv sync
 
 # 2. Launch the local Review Studio
-uv run vball-analyser
+uv run haiq-lab
 ```
 
 Open `http://127.0.0.1:8081` in your browser.
@@ -92,11 +94,11 @@ Or run `docker` / `docker compose` directly:
 ```bash
 # Build & run with GPU flag (GPU accepts lowercase true or false)
 mkdir -p data models videos
-docker build --build-arg GPU=true -t vball-analyser:gpu .
+docker build --build-arg GPU=true -t haiq-lab:gpu .
 docker run --rm --gpus all --user "$(id -u):$(id -g)" -p 127.0.0.1:8081:8081 \
   -v "$(pwd)/data:/app/data" \
   -v "$(pwd)/models:/app/models" \
-  vball-analyser:gpu
+  haiq-lab:gpu
 
 # Docker Compose (CPU vs GPU; pre-create data/models/videos so non-root UID owns them)
 docker compose up --build
@@ -117,23 +119,25 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VBALL_DATA_DIR` | `./data` | Directory for cached sessions, thumbnails, proxies, and MP4 exports |
-| `VBALL_MODELS_DIR` | `./models` | Directory where YOLO `.pt` weights and optional `.engine` / CoreML / OpenVINO exports are stored |
-| `VBALL_DEVICE` | Auto-detected (`cuda` / `mps` / `xpu` / `cpu`) | Override inference device selection |
-| `VBALL_HOST` | `127.0.0.1` (`0.0.0.0` in Docker) | Bind host address for the FastAPI server |
-| `VBALL_PORT` | `8081` | Bind port for the FastAPI server (and host port in Docker Compose) |
-| `VBALL_BIND_HOST` | `127.0.0.1` (Docker Compose) | Host interface for Docker Compose port publishing |
-| `VBALL_VIDEOS_DIR` | `./videos` (Docker Compose) | Host directory mounted read-only at `/videos` in Docker Compose |
-| `VBALL_GPU` | `false` (Docker Compose) | Build-arg toggle (`true`/`false`) for TensorRT/GPU image builds |
-| `VBALL_IMAGE_TAG` | `latest` (Docker Compose) | Image tag used by `docker-compose.yml` |
-| `VBALL_ALLOWED_LOCAL_DIRS` | Project root & `$HOME` | Path-separator-delimited directories permitted for local disk video loading |
-| `VBALL_MAX_UPLOAD_BYTES` | `2147483648` (2 GiB) | Maximum allowed HTTP upload size |
-| `VBALL_SECRET_KEY` | Auto-generated in `.vball_secret` | Secret key for signing local session cookies and CSRF tokens |
+| `HAIQ_DATA_DIR` | `./data` | Directory for cached sessions, thumbnails, proxies, and MP4 exports |
+| `HAIQ_MODELS_DIR` | `./models` | Directory where YOLO `.pt` weights and optional `.engine` / CoreML / OpenVINO exports are stored |
+| `HAIQ_DEVICE` | Auto-detected (`cuda` / `mps` / `xpu` / `cpu`) | Override inference device selection |
+| `HAIQ_HOST` | `127.0.0.1` (`0.0.0.0` in Docker) | Bind host address for the FastAPI server |
+| `HAIQ_PORT` | `8081` | Bind port for the FastAPI server (and host port in Docker Compose) |
+| `HAIQ_BIND_HOST` | `127.0.0.1` (Docker Compose) | Host interface for Docker Compose port publishing |
+| `HAIQ_VIDEOS_DIR` | `./videos` (Docker Compose) | Host directory mounted read-only at `/videos` in Docker Compose |
+| `HAIQ_GPU` | `false` (Docker Compose) | Build-arg toggle (`true`/`false`) for TensorRT/GPU image builds |
+| `HAIQ_IMAGE_TAG` | `latest` (Docker Compose) | Image tag used by `docker-compose.yml` |
+| `HAIQ_ALLOWED_LOCAL_DIRS` | Project root & `$HOME` | Path-separator-delimited directories permitted for local disk video loading |
+| `HAIQ_MAX_UPLOAD_BYTES` | `2147483648` (2 GiB) | Maximum allowed HTTP upload size |
+| `HAIQ_SECRET_KEY` | Auto-generated in `.haiq_secret` | Secret key for signing local session cookies and CSRF tokens |
+
+*(Legacy `VBALL_*` environment variables are still accepted as fallbacks when the corresponding `HAIQ_*` variable is unset.)*
 
 ## Project Structure
 
 ```text
-src/vball_analyser/
+src/haiq_lab/
 ├── app.py           # FastAPI server (127.0.0.1), background worker, REST & Range streaming endpoints
 ├── biomechanics.py  # Pose smoothing, court-side classification, hitter/setter/blocker analysis
 ├── calibration.py   # Tilted net top-tape auto-detection & 9.0m antenna height/zone geometry

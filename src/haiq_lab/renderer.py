@@ -9,10 +9,10 @@ import av
 import cv2
 import numpy as np
 
-from vball_analyser.biomechanics import _kp_valid
-from vball_analyser.calibration import tape_y_at
-from vball_analyser.models import NetCalibration, PlayAnalysis, PlayerTrack, PoseFrame
-from vball_analyser.video_io import iter_video_frames
+from haiq_lab.biomechanics import _kp_valid
+from haiq_lab.calibration import tape_y_at
+from haiq_lab.models import NetCalibration, PlayAnalysis, PlayerTrack, PoseFrame
+from haiq_lab.video_io import iter_video_frames
 
 # Standard COCO-17 skeleton limb pairs
 COCO_EDGES: tuple[tuple[int, int], ...] = (

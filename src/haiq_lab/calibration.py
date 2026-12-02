@@ -8,7 +8,7 @@ from typing import Literal
 import cv2
 import numpy as np
 
-from vball_analyser.models import NetCalibration, Point2D
+from haiq_lab.models import NetCalibration, Point2D
 
 
 def tape_y_at(cal: NetCalibration, x: float) -> float:

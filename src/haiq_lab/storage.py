@@ -11,11 +11,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from vball_analyser.biomechanics import analyse_play_full, build_contact_candidates, compute_studio_session_summary
-from vball_analyser.calibration import classify_attack_zone
-from vball_analyser.models import AnalysisSession, BallDetection, NetCalibration, PlayAnalysis, Point2D
-from vball_analyser.trajectory import fit_setting_path
-from vball_analyser.video_io import extract_keyframe_jpeg
+from haiq_lab.biomechanics import analyse_play_full, build_contact_candidates, compute_studio_session_summary
+from haiq_lab.calibration import classify_attack_zone
+from haiq_lab.models import AnalysisSession, BallDetection, NetCalibration, PlayAnalysis, Point2D
+from haiq_lab.trajectory import fit_setting_path
+from haiq_lab.video_io import extract_keyframe_jpeg
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 
@@ -179,7 +179,7 @@ class SessionStore:
                 )
             elif play.set_trajectory is not None:
                 # Recompute peak height using existing arc points
-                from vball_analyser.calibration import height_above_tape
+                from haiq_lab.calibration import height_above_tape
 
                 px, cm = height_above_tape(cal, play.set_trajectory.peak_point.x, play.set_trajectory.peak_point.y)
                 play.set_trajectory.peak_height_px = px

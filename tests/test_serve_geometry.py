@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from vball_analyser.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
-from vball_analyser.serve_geometry import (
+from haiq_lab.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
+from haiq_lab.serve_geometry import (
     DEFAULT_SETTER_TARGET,
     clamp_setter_target,
     classify_serve,
@@ -450,7 +450,7 @@ def test_vulnerability_splits_by_slot_and_by_passer_with_legacy_fallback() -> No
     assert drill.by_passer[0].splits.seam.count == 1
 
     # Old JSON (no new fields) still loads with defaults.
-    from vball_analyser.models import ServeSession
+    from haiq_lab.models import ServeSession
 
     old = ServeSession.model_validate(
         {"serve_session_id": "s1", "name": "Old", "created_at": "2026-01-01T00:00:00Z",

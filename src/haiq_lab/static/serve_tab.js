@@ -168,7 +168,7 @@
   }
 
   function sharedApi() {
-    return window.VBallShared;
+    return window.HaiQShared;
   }
 
   function mediaPlayer() {
@@ -2367,7 +2367,7 @@
     }
   }
 
-  window.VBallServeTab = {
+  window.HaiQServeTab = {
     onTabActivated: () => {
       ensureInit();
     },

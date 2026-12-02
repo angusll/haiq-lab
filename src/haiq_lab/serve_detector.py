@@ -9,9 +9,9 @@ from typing import Literal
 
 import numpy as np
 
-from vball_analyser.config import DEFAULT_CONFIG
-from vball_analyser.detector import FramePredictor
-from vball_analyser.models import (
+from haiq_lab.config import DEFAULT_CONFIG
+from haiq_lab.detector import FramePredictor
+from haiq_lab.models import (
     BallDetection,
     CourtCalibration,
     NetCalibration,
@@ -22,7 +22,7 @@ from vball_analyser.models import (
     ServeEvent,
     VideoMetadata,
 )
-from vball_analyser.serve_geometry import (
+from haiq_lab.serve_geometry import (
     classify_serve,
     compute_court_homography,
     infer_slot_label,
@@ -31,7 +31,7 @@ from vball_analyser.serve_geometry import (
     score_receive,
     slot_names_for_count,
 )
-from vball_analyser.video_io import iter_video_frame_batches, iter_video_frames, should_use_nvdec
+from haiq_lab.video_io import iter_video_frame_batches, iter_video_frames, should_use_nvdec
 
 REFRACTORY_GAP_S = 2.5
 POST_RECEIVE_COOLDOWN_S = 6.0

@@ -8,7 +8,7 @@ const MEDIA_PLAYER_PATH = path.resolve(
   import.meta.dirname,
   "..",
   "src",
-  "vball_analyser",
+  "haiq_lab",
   "static",
   "media_player.js"
 );
@@ -259,7 +259,7 @@ function makeHarness() {
   const code = fs.readFileSync(MEDIA_PLAYER_PATH, "utf-8");
   vm.runInNewContext(code, sandbox, { filename: "media_player.js" });
 
-  const player = new windowFake.VBallMediaPlayer.MediaPlayer(root);
+  const player = new windowFake.HaiQMediaPlayer.MediaPlayer(root);
   return {
     player,
     root,
@@ -284,7 +284,7 @@ function makeHarness() {
     rangeSummary,
     wholeDialog,
     wholeBody,
-    VBallMediaPlayer: windowFake.VBallMediaPlayer,
+    HaiQMediaPlayer: windowFake.HaiQMediaPlayer,
   };
 }
 
@@ -541,7 +541,7 @@ function ev(extra = {}) {
 }
 
 test("normalizeRanges clamps, merges, and drops short or reversed ranges", () => {
-  const { normalizeRanges } = makeHarness().VBallMediaPlayer;
+  const { normalizeRanges } = makeHarness().HaiQMediaPlayer;
   assert.deepEqual(plain(normalizeRanges([], 120)), []);
   assert.deepEqual(
     plain(normalizeRanges([{ start_s: 50, end_s: 70 }, { start_s: -5, end_s: 10 }, { start_s: 65, end_s: 90 }, { start_s: 200, end_s: 300 }], 120)),

@@ -6,14 +6,14 @@ import math
 
 import pytest
 
-from vball_analyser.biomechanics import (
+from haiq_lab.biomechanics import (
     analyse_play_full,
     analyse_play_mechanics,
     classify_court_sides,
     compute_studio_session_summary,
     smooth_pose_tracks,
 )
-from vball_analyser.models import (
+from haiq_lab.models import (
     BallDetection,
     BlockSummary,
     HitterMetrics,
