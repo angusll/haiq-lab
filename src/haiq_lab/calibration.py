@@ -8,7 +8,8 @@ from typing import Literal
 import cv2
 import numpy as np
 
-from haiq_lab.models import NetCalibration, Point2D
+from haiq_lab.camera_calibration import project_image_to_net
+from haiq_lab.models import CameraCalibration, NetCalibration, Point2D
 
 
 def tape_y_at(cal: NetCalibration, x: float) -> float:
@@ -46,9 +47,69 @@ def estimated_cm_per_px(cal: NetCalibration) -> float:
     return scale if scale is not None else 1.0
 
 
-def height_above_tape(cal: NetCalibration, x: float, y: float) -> tuple[float, float | None]:
+def homography_depth_positive(matrix: list[list[float]], x: float, y: float) -> bool:
+    """Return True when pixel (x, y) lies in front of the plane's vanishing line (positive 1/Z_cam)."""
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return False
+    if len(matrix) != 3 or any(len(row) != 3 for row in matrix):
+        return False
+    w = matrix[2][0] * x + matrix[2][1] * y + matrix[2][2]
+    return math.isfinite(w) and w > 1e-9
+
+
+def _camera_tape_y_at(camera_cal: CameraCalibration, x: float) -> float | None:
+    """Project the 3D net top tape (z = net_height_m) into image Y at pixel X."""
+    h_inv = camera_cal.net_homography_inv
+    if len(h_inv) != 3 or any(len(row) != 3 for row in h_inv):
+        return None
+    z_top = float(camera_cal.net_height_m)
+    w0 = h_inv[2][1] * z_top + h_inv[2][2]
+    w1 = h_inv[2][0] * 9.0 + h_inv[2][1] * z_top + h_inv[2][2]
+    if not (math.isfinite(w0) and math.isfinite(w1)) or w0 <= 1e-6 or w1 <= 1e-6:
+        return None
+    u0 = (h_inv[0][1] * z_top + h_inv[0][2]) / w0
+    v0 = (h_inv[1][1] * z_top + h_inv[1][2]) / w0
+    u1 = (h_inv[0][0] * 9.0 + h_inv[0][1] * z_top + h_inv[0][2]) / w1
+    v1 = (h_inv[1][0] * 9.0 + h_inv[1][1] * z_top + h_inv[1][2]) / w1
+    dx = u1 - u0
+    if abs(dx) < 1e-6:
+        return None
+    return float(v0 + ((x - u0) / dx) * (v1 - v0))
+
+
+def _project_net_safe(
+    cal: NetCalibration,
+    x: float,
+    y: float | None,
+    camera_cal: CameraCalibration | None,
+) -> tuple[float, float] | None:
+    if camera_cal is None or not camera_cal.is_calibrated:
+        return None
+    y_proj = y
+    if y_proj is None:
+        y_proj = _camera_tape_y_at(camera_cal, x)
+        if y_proj is None:
+            y_proj = tape_y_at(cal, x)
+    if not homography_depth_positive(camera_cal.net_homography, x, y_proj):
+        return None
+    try:
+        return project_image_to_net(camera_cal, x, y_proj)
+    except ValueError:
+        return None
+
+
+def height_above_tape(
+    cal: NetCalibration,
+    x: float,
+    y: float,
+    camera_cal: CameraCalibration | None = None,
+) -> tuple[float, float | None]:
     """Return (px_above_tape, cm_above_tape). Positive values are above the net tape."""
     px_above = tape_y_at(cal, x) - y
+    net_pt = _project_net_safe(cal, x, y, camera_cal)
+    if net_pt is not None and camera_cal is not None:
+        cm_above = round((net_pt[1] - camera_cal.net_height_m) * 100.0, 1)
+        return round(px_above, 1), cm_above
     scale = cm_per_px(cal)
     cm_above = round(px_above * scale, 1) if scale is not None else None
     return round(px_above, 1), cm_above
@@ -60,8 +121,16 @@ def net_ground_y_at(cal: NetCalibration, x: float) -> float:
     return float(tape_y_at(cal, x) + (cal.net_height_m / 9.0) * span)
 
 
-def normalized_net_u(cal: NetCalibration, x: float) -> float:
+def normalized_net_u(
+    cal: NetCalibration,
+    x: float,
+    y: float | None = None,
+    camera_cal: CameraCalibration | None = None,
+) -> float:
     """Return x along the net as 0.0 (screen-left antenna) .. 1.0 (screen-right antenna), click-order safe."""
+    net_pt = _project_net_safe(cal, x, y, camera_cal)
+    if net_pt is not None:
+        return net_pt[0] / 9.0
     lx, rx = sorted((cal.left_point.x, cal.right_point.x))
     dx = rx - lx
     if dx < 1e-6:
@@ -70,10 +139,14 @@ def normalized_net_u(cal: NetCalibration, x: float) -> float:
 
 
 def classify_attack_zone(
-    cal: NetCalibration, x: float, team_side: Literal["ours", "opponent"] = "ours"
+    cal: NetCalibration,
+    x: float,
+    team_side: Literal["ours", "opponent"] = "ours",
+    y: float | None = None,
+    camera_cal: CameraCalibration | None = None,
 ) -> str:
     """Classify horizontal attack position along the net into Zone 4 / 3 / 2 (mirrored for the opponent)."""
-    u = normalized_net_u(cal, x)
+    u = normalized_net_u(cal, x, y=y, camera_cal=camera_cal)
     if team_side == "opponent":
         # Opponent faces the camera, so their left (Zone 4) is on our screen-right.
         if u < 0.33:
@@ -88,16 +161,38 @@ def classify_attack_zone(
     return "Zone 2 (Right)"
 
 
-def compute_pin_distance_m(cal: NetCalibration, x: float | None) -> float | None:
+def compute_pin_distance_m(
+    cal: NetCalibration,
+    x: float | None,
+    y: float | None = None,
+    camera_cal: CameraCalibration | None = None,
+) -> float | None:
     """Metres from the nearest antenna for pin-zone contacts (negative = outside); None in the middle."""
     if x is None:
         return None
-    u = normalized_net_u(cal, x)
+    u = normalized_net_u(cal, x, y=y, camera_cal=camera_cal)
     if u < 0.33:
         return round(u * 9.0, 2)
     if u > 0.67:
         return round((1.0 - u) * 9.0, 2)
     return None
+
+
+def net_gap_cm(
+    cal: NetCalibration,
+    x1: float,
+    x2: float,
+    camera_cal: CameraCalibration | None = None,
+) -> float | None:
+    """Return horizontal gap width in cm along the net top tape between screen pixels x1 and x2."""
+    p1 = _project_net_safe(cal, x1, None, camera_cal)
+    p2 = _project_net_safe(cal, x2, None, camera_cal)
+    if p1 is not None and p2 is not None:
+        return round(abs(p2[0] - p1[0]) * 100.0, 1)
+    scale = cm_per_px(cal)
+    if scale is None:
+        return None
+    return round(abs(x2 - x1) * scale, 1)
 
 
 def _fallback_calibration(width: int, height: int) -> NetCalibration:

@@ -4,7 +4,16 @@ from __future__ import annotations
 
 import random
 
-from haiq_lab.models import BallDetection, NetCalibration, Point2D
+import numpy as np
+import pytest
+
+from haiq_lab.camera_calibration import (
+    REQUIRED_LANDMARK_KEYS,
+    landmark_world_point,
+    project_world_to_image,
+    solve_camera_calibration,
+)
+from haiq_lab.models import BallDetection, CalibrationLandmark, NetCalibration, Point2D
 from haiq_lab.trajectory import fit_setting_path
 
 
@@ -240,6 +249,79 @@ def test_fit_setting_path_does_not_over_trim_jittered_contact_frame_on_deflectio
     assert max(dxs) - min(dxs) <= 0.1
 
 
+def _rising_ball(fps: float, last_frame: int) -> list[BallDetection]:
+    return [
+        BallDetection(
+            frame_idx=f,
+            timestamp_s=f / fps,
+            x=380.0 + 200.0 * (f / fps),
+            y=300.0 - 700.0 * (f / fps) + 750.0 * (f / fps) ** 2,
+            conf=0.6,
+        )
+        for f in range(0, last_frame + 1)
+    ]
 
 
+_FLAT_CAL = NetCalibration(left_point=Point2D(x=100.0, y=200.0), right_point=Point2D(x=1100.0, y=200.0), is_manual=True)
 
+
+def test_fit_setting_path_rejects_ball_rising_out_of_frame_without_peak() -> None:
+    assert fit_setting_path(_rising_ball(30.0, 12), _FLAT_CAL, fps=30.0, frame_height=576) is None
+
+
+def test_fit_setting_path_keeps_quick_set_hit_before_peak() -> None:
+    fps = 30.0
+    balls = _rising_ball(fps, 12)
+    end = balls[-1]
+    traj = fit_setting_path(
+        balls, _FLAT_CAL, fps=fps, frame_height=576, candidate_contact_frames=[(12, Point2D(x=end.x + 3.0, y=end.y + 5.0))]
+    )
+    assert traj is not None
+    assert traj.contact_frame == 12
+
+
+def test_fit_setting_path_perspective_correct_peak_height_from_corner() -> None:
+    fps = 30.0
+    width, height = 1920, 1080
+    cam_pos = np.array([13.0, -8.5, 3.0], dtype=np.float64)
+    target = np.array([4.5, -0.5, 1.2], dtype=np.float64)
+    fwd = target - cam_pos
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    R = np.vstack([right, down, fwd])
+    t = -R @ cam_pos
+    K = np.array([[1250.0, 0.0, width / 2.0], [0.0, 1250.0, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    landmarks: list[CalibrationLandmark] = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, 2.43)
+        p_cam = R @ np.array([xm, -ym, zm], dtype=np.float64) + t
+        uv = K @ (p_cam / p_cam[2])
+        landmarks.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+    cam = solve_camera_calibration(landmarks, width, height, net_height_m=2.43)
+    lm_map = {lm.key: lm for lm in landmarks}
+    net_cal = NetCalibration(
+        left_point=Point2D(x=lm_map["net_left_top"].x, y=lm_map["net_left_top"].y),
+        right_point=Point2D(x=lm_map["net_right_top"].x, y=lm_map["net_right_top"].y),
+        net_height_m=2.43,
+        is_manual=True,
+    )
+
+    # 3D parabolic set in net plane (y_m=0) peaking at z=3.63m (120 cm above 2.43m tape) around x_m=1.7m
+    t_peak = 0.45
+    dets: list[BallDetection] = []
+    for f in range(15, 43):
+        tau = (f - 15) / fps
+        xm = 3.5 - 2.6 * tau
+        zm = 3.63 - 0.5 * 9.81 * (tau - t_peak) ** 2
+        uv = project_world_to_image(cam, xm, 0.0, zm)
+        assert uv is not None
+        dets.append(BallDetection(frame_idx=f, timestamp_s=f / fps, x=uv[0], y=uv[1], conf=0.85))
+
+    traj_2d = fit_setting_path(dets, net_cal, fps=fps, frame_height=height)
+    traj_3d = fit_setting_path(dets, net_cal, fps=fps, frame_height=height, camera_cal=cam)
+    assert traj_2d is not None and traj_3d is not None
+    assert traj_2d.peak_height_cm is not None and abs(traj_2d.peak_height_cm - 120.0) > 15.0
+    assert traj_3d.peak_height_cm == pytest.approx(120.0, abs=6.0)

@@ -208,13 +208,13 @@ def make_synthetic_baseline_video(
             _draw_person(img, 960.0, 610.0, 1.15, (140, 160, 140), arm_lift_deg=25.0)
 
             # Setter
-            _draw_person(img, 790.0, 465.0, 1.0, (220, 180, 90), arm_lift_deg=160.0)
+            _draw_person(img, 790.0, 525.0, 1.0, (220, 180, 90), arm_lift_deg=160.0)
 
             # Near hitter
             _draw_person(
                 img,
                 340.0,
-                495.0 - (hitter_jump if ours_active else 0.0),
+                510.0 - (hitter_jump if ours_active else 0.0),
                 1.05,
                 (90, 215, 130),
                 arm_lift_deg=arm_angle if ours_active else 35.0,

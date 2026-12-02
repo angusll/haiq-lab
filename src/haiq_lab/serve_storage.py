@@ -10,11 +10,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-from haiq_lab.models import CourtCalibration, PasserPosition, Point2D, ServeEvent, ServeSession
+from haiq_lab.models import (
+    CameraCalibration,
+    CourtCalibration,
+    PasserPosition,
+    Point2D,
+    ServeEvent,
+    ServeSession,
+)
 from haiq_lab.serve_geometry import (
     clamp_setter_target,
     classify_serve,
     compute_court_homography,
+    court_calibration_from_camera,
     default_passer_formation,
     infer_slot_label,
     normalize_court_calibration,
@@ -211,6 +219,18 @@ class ServeSessionStore:
         session.court_calibration = norm.model_copy(update={"is_calibrated": True})
         self.save_session(session)
         return session
+
+    def sync_camera_calibration(self, video_session_id: str, camera_cal: CameraCalibration) -> int:
+        """Propagate a video session's unified 3D calibration to all linked serve sessions."""
+        validate_safe_id(video_session_id)
+        court_cal = court_calibration_from_camera(camera_cal)
+        synced = 0
+        for session in self.list_sessions():
+            if session.video_session_id == video_session_id:
+                session.court_calibration = court_cal.model_copy(deep=True)
+                self.save_session(session)
+                synced += 1
+        return synced
 
     def add_serve(
         self,

@@ -843,3 +843,245 @@ def test_late_entering_receiver_track_fallback_and_unmeasured_short_track(tmp_pa
     assert ev.move_dx_m is None and ev.move_dy_m is None
     assert ev.move_distance_m is None
     assert ev.slot_label is not None
+
+
+def _make_steep_corner_camera() -> tuple["CameraCalibration", CourtCalibration]:
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point, solve_camera_calibration
+    from haiq_lab.models import CalibrationLandmark
+    from haiq_lab.serve_geometry import court_calibration_from_camera
+
+    width, height, f_px = 1280, 720, 850.0
+    c_w = np.array([13.0, -8.5, 3.0], dtype=np.float64)
+    tgt = np.array([4.5, -0.5, 1.2], dtype=np.float64)
+    fwd = tgt - c_w
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    r_mat = np.vstack([right, down, fwd])
+    t_vec = -r_mat @ c_w
+    k_mat = np.array([[f_px, 0.0, width / 2.0], [0.0, f_px, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    lms: list[CalibrationLandmark] = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, 2.43)
+        p_cam = r_mat @ np.array([xm, -ym, zm], dtype=np.float64) + t_vec
+        uv = k_mat @ (p_cam / p_cam[2])
+        lms.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+    cam = solve_camera_calibration(lms, width, height, net_height_m=2.43)
+    return cam, court_calibration_from_camera(cam)
+
+
+def test_steep_corner_camera_3d_reclassifies_blocker_and_keeps_near_front_row(tmp_path: Path) -> None:
+    from haiq_lab.biomechanics import classify_court_sides
+    from haiq_lab.camera_calibration import project_world_to_image
+    from haiq_lab.serve_detector import (
+        _proxy_net_calibration,
+        _reclassify_tracks_with_homography,
+    )
+
+    cam, cal = _make_steep_corner_camera()
+    H, _H_inv = compute_court_homography(cal)
+    net_center_y = 0.5 * (cal.front_left.y + cal.front_right.y)
+    net_cal = _proxy_net_calibration(cal)
+
+    # Near-side front-row passer/receiver on the left has foot_y < scalar net_center_y
+    near_front_px = project_world_to_image(cam, 1.2, 2.0, 0.0)
+    near_setter_px = project_world_to_image(cam, 2.2, 1.0, 0.0)
+    near_deep_px = project_world_to_image(cam, 7.2, 6.2, 0.0)
+    # Far-side blocker on the right has foot_y > scalar net_center_y and 2D track_poses calls it "attacking"
+    far_blocker_px = project_world_to_image(cam, 7.5, -0.6, 0.0)
+    assert near_front_px is not None and near_setter_px is not None
+    assert near_deep_px is not None and far_blocker_px is not None
+    assert near_front_px[1] < net_center_y
+    assert near_setter_px[1] < net_center_y
+    assert far_blocker_px[1] > net_center_y
+
+    # Direct reclassification check: far blocker & above-horizon tracks -> "blocking", near front-row -> "attacking"
+    probe_tracks = [
+        PlayerTrack(track_id=1, court_side="blocking", frames=[_make_pose_frame(0, 0.0, *near_front_px)]),
+        PlayerTrack(track_id=2, court_side="attacking", frames=[_make_pose_frame(0, 0.0, *far_blocker_px)]),
+        PlayerTrack(track_id=3, court_side="attacking", frames=[_make_pose_frame(0, 0.0, 640.0, 10.0, height=50.0)]),
+    ]
+    assert classify_court_sides([probe_tracks[1]], net_cal)[0].court_side == "attacking"
+    reclass = {t.track_id: t.court_side for t in _reclassify_tracks_with_homography(probe_tracks, H)}
+    assert reclass == {1: "attacking", 2: "blocking", 3: "blocking"}
+
+    # Full detect_serve_events scenario with 2D-misclassified tracks (mirrors YoloGpuPredictor.track_poses)
+    video_path = tmp_path / "steep_corner_serves.mp4"
+    fps = 15.0
+    duration_s = 17.0
+    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    n_frames = int(fps * duration_s)
+
+    raw_tracks = [
+        PlayerTrack(
+            track_id=1,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), near_front_px[0], near_front_px[1]) for i in range(n_frames)],
+        ),
+        PlayerTrack(
+            track_id=2,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), near_setter_px[0], near_setter_px[1]) for i in range(n_frames)],
+        ),
+        PlayerTrack(
+            track_id=3,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), near_deep_px[0], near_deep_px[1]) for i in range(n_frames)],
+        ),
+        PlayerTrack(
+            track_id=99,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), far_blocker_px[0], far_blocker_px[1], height=130.0) for i in range(n_frames)],
+        ),
+    ]
+    # Simulate 2D track_poses misclassification (far blocker stays "attacking")
+    tracks_2d = classify_court_sides(raw_tracks, net_cal)
+    assert next(t for t in tracks_2d if t.track_id == 99).court_side == "attacking"
+
+    balls: list[BallDetection] = []
+    # Serve 1 (frames 10..24, t=1.6s): received by near_front_px (foot_y < net_center_y), passed to near_setter_px (foot_y < net_center_y)
+    recv_y = near_front_px[1] - 75.0
+    setter_y = near_setter_px[1] - 75.0
+    for i in range(10, 25):
+        u = (i - 10) / 14.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=700.0 + u * (near_front_px[0] - 700.0),
+                y=120.0 + u * (recv_y - 120.0),
+                conf=0.9,
+            )
+        )
+    apex_x = 0.5 * (near_front_px[0] + near_setter_px[0])
+    for i in range(25, 33):
+        u = (i - 24) / 8.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=near_front_px[0] + u * (apex_x - near_front_px[0]),
+                y=recv_y + u * (140.0 - recv_y),
+                conf=0.9,
+            )
+        )
+    for i in range(33, 41):
+        u = (i - 32) / 8.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=apex_x + u * (near_setter_px[0] - apex_x),
+                y=140.0 + u * (setter_y - 140.0),
+                conf=0.9,
+            )
+        )
+    for i in range(41, 46):
+        u = (i - 40) / 5.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=near_setter_px[0],
+                y=setter_y - u * 70.0,
+                conf=0.9,
+            )
+        )
+
+    # Serve 2 after dead-ball break (frames 125..140, t=9.33s): received by near_front_px and overpassed to far_blocker_px
+    for i in range(125, 141):
+        u = (i - 125) / 15.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=700.0 + u * (near_front_px[0] - 700.0),
+                y=120.0 + u * (recv_y - 120.0),
+                conf=0.9,
+            )
+        )
+    for i in range(141, 150):
+        u = (i - 140) / 9.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=near_front_px[0] + u * (far_blocker_px[0] - near_front_px[0]),
+                y=recv_y + u * (110.0 - recv_y),
+                conf=0.9,
+            )
+        )
+    blocker_reach_y = far_blocker_px[1] - 90.0
+    for i in range(150, 157):
+        u = (i - 149) / 7.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=far_blocker_px[0],
+                y=110.0 + u * (blocker_reach_y - 110.0),
+                conf=0.9,
+            )
+        )
+
+    # Serve 3 after dead-ball break (frames 235..248, t=16.53s): unplayed floor ace at near_front_px (y < net_center_y - 15)
+    # Use a bounce away from any player bbox -> (1.2, 4.2) on the left where y is still < net_center_y - 15
+    ace_px = project_world_to_image(cam, 1.0, 1.5, 0.0)
+    assert ace_px is not None and ace_px[1] < net_center_y - 15.0
+    # Move track 1 out of frame before Serve 3 so ace_px is unplayed
+    for fr_list in [tracks_2d[0].frames, tracks_2d[1].frames]:
+        fr_list[:] = [fr for fr in fr_list if fr.frame_idx < 215]
+    for i in range(235, 249):
+        u = (i - 235) / 13.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=700.0 + u * (ace_px[0] - 700.0),
+                y=120.0 + u * (ace_px[1] - 120.0),
+                conf=0.9,
+            )
+        )
+    for i in range(249, 255):
+        u = (i - 248) / 6.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=ace_px[0],
+                y=ace_px[1] - u * 70.0,
+                conf=0.9,
+            )
+        )
+
+    meta = VideoMetadata(width=1280, height=720, fps=fps, frame_count=n_frames, duration_s=duration_s, codec="h264")
+    events = detect_serve_events(video_path, cal, FakeServePredictor(balls, tracks_2d), meta)
+    assert len(events) == 3
+
+    # Event 1: near-side front-row player (foot_y < net_center_y) is NOT dropped and passes to near-left setter
+    ev1 = events[0]
+    assert ev1.result == "in"
+    assert ev1.zone == "Zone 4"
+    assert ev1.recv_foot_x_m == pytest.approx(1.2, abs=0.2)
+    assert ev1.recv_foot_y_m == pytest.approx(2.0, abs=0.2)
+    assert ev1.pre_passer_x_m == pytest.approx(1.2, abs=0.2)
+    assert ev1.pre_passer_y_m == pytest.approx(2.0, abs=0.2)
+    assert any(abs(p.y_m - 2.0) < 0.25 for p in ev1.passers_snapshot)
+    assert not any(p.y_m < 0.0 for p in ev1.passers_snapshot)
+    assert ev1.pass_x_m == pytest.approx(2.2, abs=0.2)
+    assert ev1.pass_y_m == pytest.approx(1.0, abs=0.2)
+
+    # Event 2: overpass into reclassified far-side blocker scores 0 (not treated as near-side setter)
+    ev2 = events[1]
+    assert ev2.result == "in"
+    assert ev2.receive_score == 0
+    assert ev2.pass_x_m is None
+
+    # Event 3: unplayed floor ace at near-left front court (land_ball.y < net_center_y - 15) is NOT dropped
+    ev3 = events[2]
+    assert ev3.result == "ace"
+    assert ev3.zone == "Zone 4"
+    assert ev3.x_m == pytest.approx(1.0, abs=0.15)
+    assert ev3.y_m == pytest.approx(1.5, abs=0.15)

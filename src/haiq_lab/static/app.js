@@ -20,8 +20,9 @@ const state = {
     hud: true,
     inlineStats: true,
   },
-  calibratingNet: false,
-  calFirstPoint: null,
+  wireframe: null,
+  showCalOverlay: true,
+  calibrationSourceTab: null,
   calHoverPt: null,
   reassigningHitter: false,
   hoverTrackId: null,
@@ -53,9 +54,23 @@ const els = {
   statusBadge: document.getElementById("statusBadge"),
   statusText: document.getElementById("statusText"),
   analysisProgress: document.getElementById("analysisProgress"),
-  calibrateNetBtn: document.getElementById("calibrateNetBtn"),
+  calibrateCameraBtn: document.getElementById("calibrateCameraBtn"),
+  calibrateCameraLabel: document.getElementById("calibrateCameraLabel"),
   netHeightSelect: document.getElementById("netHeightSelect"),
   calScaleBadge: document.getElementById("calScaleBadge"),
+  studioToggleCalOverlayBtn: document.getElementById("studioToggleCalOverlayBtn"),
+  calibrationDock: document.getElementById("calibrationDock"),
+  calLandmarkGuide: document.getElementById("calLandmarkGuide"),
+  calDockPhaseBadge: document.getElementById("calDockPhaseBadge"),
+  calDockPrompt: document.getElementById("calDockPrompt"),
+  calDockQuality: document.getElementById("calDockQuality"),
+  calDockPose: document.getElementById("calDockPose"),
+  calDockOptionalGroup: document.getElementById("calDockOptionalGroup"),
+  calDockNetHeightSelect: document.getElementById("calDockNetHeightSelect"),
+  calUndoBtn: document.getElementById("calUndoBtn"),
+  calResetBtn: document.getElementById("calResetBtn"),
+  calSaveBtn: document.getElementById("calSaveBtn"),
+  calCancelBtn: document.getElementById("calCancelBtn"),
   reassignHitterBtn: document.getElementById("reassignHitterBtn"),
   rerunDetectionBtn: document.getElementById("rerunDetectionBtn"),
   rerunDetectionLabel: document.getElementById("rerunDetectionLabel"),
@@ -84,6 +99,37 @@ const els = {
 };
 
 const mediaPlayer = new window.HaiQMediaPlayer.MediaPlayer(els.mediaPlayerRoot);
+
+function camCalApi() {
+  return typeof window !== "undefined" ? window.HaiQCameraCalibration || null : null;
+}
+
+function formatApiErrorDetail(detail, fallback = "Request failed") {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    const msgs = detail
+      .map((item) => {
+        if (typeof item === "string") return item.trim();
+        if (item && typeof item === "object") {
+          const msg = typeof item.msg === "string" ? item.msg.trim() : "";
+          const loc = Array.isArray(item.loc)
+            ? item.loc.filter((seg) => seg !== "body").join(".")
+            : "";
+          if (msg && loc) return `${loc}: ${msg}`;
+          if (msg) return msg;
+          if (typeof item.message === "string" && item.message.trim()) return item.message.trim();
+        }
+        return "";
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join("; ");
+  }
+  if (detail && typeof detail === "object") {
+    if (typeof detail.msg === "string" && detail.msg.trim()) return detail.msg.trim();
+    if (typeof detail.message === "string" && detail.message.trim()) return detail.message.trim();
+  }
+  return fallback;
+}
 
 async function fetchCsrf() {
   const res = await fetch("/api/csrf", { credentials: "same-origin" });
@@ -116,13 +162,13 @@ async function apiPostJson(url, payload) {
     });
     if (!retry.ok) {
       const err = await retry.json().catch(() => ({}));
-      throw new Error(err.detail || "Request failed");
+      throw new Error(formatApiErrorDetail(err.detail, "Request failed"));
     }
     return retry.json();
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || "Request failed");
+    throw new Error(formatApiErrorDetail(err.detail, "Request failed"));
   }
   return res.json();
 }
@@ -179,54 +225,334 @@ function currentFrameIdx() {
   return mediaPlayer.getCurrentFrame();
 }
 
+function isCameraCalibrated(sess = state.session) {
+  return Boolean(sess && sess.camera_calibration && sess.camera_calibration.is_calibrated);
+}
+
+function getEffectiveNetHeightM(sess = state.session) {
+  if (!sess) return 2.43;
+  if (sess.camera_calibration && Number.isFinite(Number(sess.camera_calibration.net_height_m))) {
+    return Number(sess.camera_calibration.net_height_m);
+  }
+  if (sess.calibration && Number.isFinite(Number(sess.calibration.net_height_m))) {
+    return Number(sess.calibration.net_height_m);
+  }
+  return 2.43;
+}
+
+function syncNetHeightSelects(netHeightM) {
+  const numeric = Number(netHeightM);
+  const val = Number.isFinite(numeric) && Math.abs(numeric - 2.24) < 0.01 ? "2.24" : "2.43";
+  if (els.netHeightSelect) els.netHeightSelect.value = val;
+  if (els.calDockNetHeightSelect) els.calDockNetHeightSelect.value = val;
+}
+
+const optionalPillByKey = new Map();
+
+function ensureOptionalLandmarkPills(ctrl) {
+  const calApi = camCalApi();
+  if (!els.calDockOptionalGroup || !calApi || !Array.isArray(calApi.OPTIONAL_LANDMARKS)) return;
+  if (optionalPillByKey.size > 0) return;
+
+  for (const def of calApi.OPTIONAL_LANDMARKS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pill cal-optional-pill";
+    btn.dataset.optionalKey = def.key;
+    btn.title = "Add optional landmark (right-click placed handle on video to remove)";
+    btn.addEventListener("click", () => {
+      if (ctrl) ctrl.toggleOptionalLandmark(def.key);
+    });
+    els.calDockOptionalGroup.appendChild(btn);
+    optionalPillByKey.set(def.key, btn);
+  }
+}
+
+function renderCalibrationDock(calState, ctrl) {
+  if (!els.calibrationDock) return;
+  const isActive = Boolean(ctrl && ctrl.isActive());
+  els.calibrationDock.classList.toggle("hidden", !isActive);
+  if (!isActive || !calState) {
+    syncControlsDisabledState();
+    return;
+  }
+
+  const calApi = camCalApi();
+  const info = ctrl.getStepInfo();
+  ensureOptionalLandmarkPills(ctrl);
+
+  if (els.calDockPhaseBadge) {
+    els.calDockPhaseBadge.className = "cal-phase-badge";
+    if (calState.error) {
+      els.calDockPhaseBadge.classList.add("is-error");
+      els.calDockPhaseBadge.textContent = "Check Points";
+    } else if (info.phase === "place") {
+      els.calDockPhaseBadge.textContent = `Place ${Math.min(info.totalRequired, info.stepIndex + 1)}/${info.totalRequired}`;
+    } else {
+      els.calDockPhaseBadge.classList.add("is-adjust");
+      els.calDockPhaseBadge.textContent = "Adjust";
+    }
+  }
+
+  if (els.calDockPrompt) {
+    els.calDockPrompt.textContent = info.prompt;
+  }
+
+  if (els.calDockQuality) {
+    els.calDockQuality.className = "cal-quality-pill";
+    if (calState.error) {
+      els.calDockQuality.classList.add("quality-check");
+      els.calDockQuality.textContent = calState.error;
+    } else if (calState.previewCal && calState.previewCal.is_calibrated) {
+      const q =
+        calState.quality ||
+        (calApi && calApi.calibrationQuality
+          ? calApi.calibrationQuality(calState.previewCal.reprojection_error_px)
+          : "good");
+      const qLabel = q === "good" ? "Good" : q === "fair" ? "Fair" : "Check points";
+      const errPx = Number(calState.previewCal.reprojection_error_px);
+      const errText = Number.isFinite(errPx) ? `${errPx.toFixed(1)}px` : "—";
+      els.calDockQuality.classList.add(`quality-${q}`);
+      els.calDockQuality.textContent = calState.previewDirty
+        ? `${qLabel} · ${errText} (updating…)`
+        : `${qLabel} · ${errText}`;
+    } else {
+      els.calDockQuality.classList.add("hidden");
+      els.calDockQuality.textContent = "";
+    }
+  }
+
+  if (els.calDockPose) {
+    if (calState.previewCal && calState.previewCal.is_calibrated && !calState.error) {
+      els.calDockPose.textContent =
+        calApi && calApi.formatCameraPose ? calApi.formatCameraPose(calState.previewCal) : "";
+      els.calDockPose.classList.toggle("hidden", !els.calDockPose.textContent);
+    } else {
+      els.calDockPose.classList.add("hidden");
+      els.calDockPose.textContent = "";
+    }
+  }
+
+  if (els.calLandmarkGuide && typeof els.calLandmarkGuide.querySelectorAll === "function") {
+    const activeKey = info.currentLandmarkDef ? info.currentLandmarkDef.key : null;
+    for (const dot of els.calLandmarkGuide.querySelectorAll("[data-landmark-key]")) {
+      const key = dot.getAttribute("data-landmark-key");
+      dot.classList.toggle("is-placed", Boolean(key && calState.landmarks.has(key)));
+      dot.classList.toggle("is-active", Boolean(key && key === activeKey));
+    }
+  }
+
+  if (els.calDockOptionalGroup && calApi && Array.isArray(calApi.OPTIONAL_LANDMARKS)) {
+    els.calDockOptionalGroup.classList.toggle("hidden", info.phase !== "adjust");
+    for (const def of calApi.OPTIONAL_LANDMARKS) {
+      const btn = optionalPillByKey.get(def.key);
+      if (!btn) continue;
+      const placed = calState.landmarks.has(def.key);
+      const waiting = calState.activeOptionalKey === def.key;
+      btn.textContent = placed ? `✓ ${def.shortLabel} ×` : waiting ? `Click ${def.shortLabel}…` : `+ ${def.shortLabel}`;
+      btn.classList.toggle("active", placed);
+      btn.classList.toggle("is-waiting", waiting);
+      btn.setAttribute("aria-pressed", String(placed || waiting));
+      btn.disabled = Boolean(calState.saving);
+    }
+  }
+
+  syncNetHeightSelects(calState.netHeightM);
+
+  if (els.calUndoBtn) els.calUndoBtn.disabled = !info.canUndo || Boolean(calState.saving);
+  if (els.calResetBtn) els.calResetBtn.disabled = !info.canReset || Boolean(calState.saving);
+  if (els.calSaveBtn) {
+    els.calSaveBtn.disabled = !info.canSave;
+    els.calSaveBtn.textContent = calState.saving ? "Saving..." : "Save Calibration";
+  }
+  if (els.calCancelBtn) els.calCancelBtn.disabled = Boolean(calState.saving);
+  syncControlsDisabledState();
+}
+
+let calibrationController = null;
+let pendingWireframeFetchId = null;
+
+async function ensureSessionWireframe(sessionId) {
+  if (!sessionId || pendingWireframeFetchId === sessionId) return;
+  pendingWireframeFetchId = sessionId;
+  try {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, { credentials: "same-origin" });
+    if (!res.ok) return;
+    const fresh = await res.json();
+    if (state.session && state.session.session_id === sessionId && fresh.wireframe) {
+      state.wireframe = fresh.wireframe;
+      renderOverlay();
+    }
+  } catch {
+    // Ignore transient fetch failure; user can still open calibration which fetches /preview
+  } finally {
+    if (pendingWireframeFetchId === sessionId) pendingWireframeFetchId = null;
+  }
+}
+
+function notifyServeCalibrationUpdated(result) {
+  if (window.HaiQServeTab && typeof window.HaiQServeTab.onCameraCalibrationUpdated === "function") {
+    window.HaiQServeTab.onCameraCalibrationUpdated(result);
+  }
+  if (typeof CustomEvent === "function" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent("haiq:camera-calibration-saved", { detail: result }));
+  }
+}
+
+function handleCalibrationSaved(result) {
+  state.calibrationSourceTab = null;
+  if (result && result.session) {
+    if (!state.session || state.session.session_id === result.session.session_id) {
+      state.wireframe = result.wireframe || null;
+      applySession(result.session, false);
+    }
+    refreshSessionsDropdown();
+  }
+  notifyServeCalibrationUpdated(result);
+  syncControlsDisabledState();
+}
+
+function handleCalibrationCancelled() {
+  state.calibrationSourceTab = null;
+  if (state.session) {
+    syncNetHeightSelects(getEffectiveNetHeightM(state.session));
+  }
+  syncControlsDisabledState();
+  if (window.HaiQServeTab && typeof window.HaiQServeTab.onCalibrationCancelled === "function") {
+    window.HaiQServeTab.onCalibrationCancelled();
+  }
+}
+
+function initCalibrationController() {
+  const calApi = camCalApi();
+  if (!calApi || typeof calApi.mountCameraCalibrationController !== "function") return null;
+  return calApi.mountCameraCalibrationController({
+    mediaPlayer,
+    canvas: mediaPlayer.canvas,
+    video: mediaPlayer.video,
+    document,
+    postJson: apiPostJson,
+    autoOpen: false,
+    onStateChange: (calState, ctrl) => renderCalibrationDock(calState, ctrl),
+    onSave: (result) => handleCalibrationSaved(result),
+    onCancel: () => handleCalibrationCancelled(),
+  });
+}
+
+calibrationController = initCalibrationController();
+
+function openCameraCalibration(openOpts = {}) {
+  if (!calibrationController) return;
+  const targetSessionId = openOpts.sessionId || (state.session && state.session.session_id);
+  if (!targetSessionId) return;
+  if (state.reassigningHitter) {
+    setInteractiveMode(false);
+  }
+  state.calibrationSourceTab = openOpts.sourceTab || state.activeTab || "studio";
+  const sameSession = Boolean(state.session && state.session.session_id === targetSessionId);
+  const existingCal =
+    openOpts.existingCalibration !== undefined
+      ? openOpts.existingCalibration
+      : (sameSession ? state.session.camera_calibration : null);
+  const existingWf =
+    openOpts.existingWireframe !== undefined
+      ? openOpts.existingWireframe
+      : (sameSession ? state.wireframe : null);
+  const netHeightM = Number.isFinite(Number(openOpts.netHeightM))
+    ? Number(openOpts.netHeightM)
+    : (parseFloat(els.netHeightSelect && els.netHeightSelect.value) || 2.43);
+
+  calibrationController.open({
+    sessionId: targetSessionId,
+    existingCalibration: existingCal || null,
+    existingWireframe: existingWf || null,
+    netHeightM,
+    fetchPreviewOnOpen: true,
+  });
+  syncControlsDisabledState();
+}
+
+function cancelCameraCalibration() {
+  if (calibrationController && calibrationController.isActive()) {
+    calibrationController.cancel();
+  }
+}
+
 function syncControlsDisabledState() {
   const hasSession = Boolean(state.session);
+  const isCamCal = isCameraCalibrated(state.session);
   const hasPlay = Boolean(getActivePlay());
   const isBusy = hasSession && state.session.status !== "ready" && state.session.status !== "error";
+  const isCalActive = Boolean(calibrationController && calibrationController.isActive());
 
-  els.calibrateNetBtn.disabled = !hasSession;
+  if (els.calibrateCameraBtn) {
+    els.calibrateCameraBtn.disabled = !hasSession;
+    els.calibrateCameraBtn.classList.toggle("active-mode", isCalActive && state.activeTab === "studio");
+    const highlightCta = hasSession && !isCamCal && !isCalActive;
+    els.calibrateCameraBtn.classList.toggle("btn-primary", highlightCta);
+    els.calibrateCameraBtn.classList.toggle("cta-calibrate", highlightCta);
+    els.calibrateCameraBtn.classList.toggle("btn-secondary", !highlightCta);
+    if (els.calibrateCameraLabel) {
+      els.calibrateCameraLabel.textContent = isCamCal ? "Adjust Calibration" : "Calibrate Camera";
+    }
+  }
+  if (els.studioToggleCalOverlayBtn) {
+    els.studioToggleCalOverlayBtn.classList.toggle("hidden", !isCamCal);
+    els.studioToggleCalOverlayBtn.classList.toggle("active", state.showCalOverlay);
+    els.studioToggleCalOverlayBtn.setAttribute("aria-pressed", String(state.showCalOverlay));
+  }
   els.netHeightSelect.disabled = !hasSession;
-  els.reassignHitterBtn.disabled = !hasPlay;
-  els.swapPlaySideBtn.disabled = !hasPlay;
+  els.reassignHitterBtn.disabled = !hasPlay || isCalActive;
+  els.swapPlaySideBtn.disabled = !hasPlay || isCalActive;
   for (const btn of els.studioModeGroup.querySelectorAll("[data-session-mode]")) btn.disabled = !hasSession;
-  els.rerunDetectionBtn.disabled = !hasSession || isBusy;
-  els.addPlayBtn.disabled = !hasSession;
+  els.rerunDetectionBtn.disabled = !hasSession || !isCamCal || isBusy;
+  els.rerunDetectionBtn.title = hasSession && !isCamCal
+    ? "Calibrate camera first"
+    : "Run ball and pose detection on the marked ranges, or the whole video if none are marked";
+  if (els.rerunDetectionLabel) {
+    if (hasSession && !isCamCal) {
+      els.rerunDetectionLabel.textContent = "Calibrate camera first";
+    } else {
+      const ranges = typeof mediaPlayer.getRanges === "function" ? mediaPlayer.getRanges() : [];
+      els.rerunDetectionLabel.textContent = ranges.length
+        ? `Analyse ${ranges.length} range${ranges.length === 1 ? "" : "s"}`
+        : "Analyse whole video";
+    }
+  }
+  els.addPlayBtn.disabled = !hasSession || !isCamCal || isBusy;
+  els.addPlayBtn.title = hasSession && !isCamCal
+    ? "Calibrate camera first"
+    : "Analyse a play window centered at the current video time";
   els.exportMp4Btn.disabled = !hasPlay;
 }
 
 function updateCalScaleBadge() {
-  els.calScaleBadge.classList.remove("is-calibrated");
+  els.calScaleBadge.classList.remove("is-calibrated", "quality-good", "quality-fair", "quality-check");
   if (!state.session) {
     els.calScaleBadge.textContent = "Unloaded";
-    els.calScaleBadge.title = "Load a video to calibrate the net top tape.";
+    els.calScaleBadge.title = "Load a video to calibrate the camera.";
     els.metricsUnitBadge.textContent = "2D Camera Plane";
     return;
   }
-  const cal = state.session.calibration;
-  if (cal && cal.is_manual) {
-    const spanPx = Math.hypot(
-      cal.right_point.x - cal.left_point.x,
-      cal.right_point.y - cal.left_point.y
-    );
-    const cmPerPx = spanPx > 1 ? 900.0 / spanPx : 0;
-    els.calScaleBadge.classList.add("is-calibrated");
-    els.calScaleBadge.textContent = `Calibrated · ${cmPerPx.toFixed(2)} cm/px`;
-    els.calScaleBadge.title = "2-click antenna calibration active (9.0m regulation net span).";
-    els.metricsUnitBadge.textContent = `Net Ref ${(cal.net_height_m || 2.43).toFixed(2)}m`;
-  } else if (cal) {
-    const spanPx = Math.hypot(
-      cal.right_point.x - cal.left_point.x,
-      cal.right_point.y - cal.left_point.y
-    );
-    const cmPerPx = cal.net_band_px && cal.net_band_px >= 20
-      ? 100.0 / cal.net_band_px
-      : (spanPx > 1 ? 900.0 / spanPx : 0);
-    els.calScaleBadge.textContent = cmPerPx > 0 ? `Auto Net · ${cmPerPx.toFixed(2)} cm/px` : "Auto Net";
-    els.calScaleBadge.title = "Estimated from auto-detected net height (click 'Calibrate Net' to refine).";
-    els.metricsUnitBadge.textContent = `Net Ref ${(cal.net_height_m || 2.43).toFixed(2)}m`;
+  const calApi = camCalApi();
+  if (isCameraCalibrated(state.session)) {
+    const camCal = state.session.camera_calibration;
+    const text = calApi && calApi.formatCalibrationBadge ? calApi.formatCalibrationBadge(camCal) : "Calibrated";
+    const quality = calApi && calApi.calibrationQuality ? calApi.calibrationQuality(camCal.reprojection_error_px) : "good";
+    els.calScaleBadge.classList.add("is-calibrated", `quality-${quality}`);
+    els.calScaleBadge.textContent = text;
+    const pose = calApi && calApi.formatCameraPose ? calApi.formatCameraPose(camCal) : "";
+    els.calScaleBadge.title = pose || "3D camera calibration active.";
+    els.metricsUnitBadge.textContent = `3D Cal · ${(camCal.net_height_m || 2.43).toFixed(2)}m`;
   } else {
-    els.calScaleBadge.textContent = "Auto Tape";
-    els.metricsUnitBadge.textContent = "2D Camera Plane";
+    els.calScaleBadge.textContent = calApi && calApi.formatCalibrationBadge
+      ? calApi.formatCalibrationBadge(null)
+      : "Uncalibrated";
+    els.calScaleBadge.title = "Calibrate the camera (2 net antennas + 4 near-3m corners) before running analysis.";
+    const cal = state.session.calibration;
+    els.metricsUnitBadge.textContent = cal && cal.is_manual
+      ? `Legacy Net ${(cal.net_height_m || 2.43).toFixed(2)}m`
+      : "Uncalibrated";
   }
 }
 
@@ -242,7 +568,7 @@ function getPlayMechanicsRows(play) {
   const hm = play.hitter_metrics;
   const traj = play.set_trajectory;
   const blk = play.block_summary;
-  const netHeightM = state.session && state.session.calibration ? state.session.calibration.net_height_m : 2.43;
+  const netHeightM = getEffectiveNetHeightM(state.session);
   const setPeakVal = traj
     ? (traj.peak_height_cm !== null
         ? formatHeightCm(traj.peak_height_cm, netHeightM)
@@ -542,10 +868,28 @@ function renderOverlay() {
 function renderStudioOverlay(ctx, player, frameIdx) {
   if (!state.session) return;
   if (player.hasVideo() && player.getSessionId() !== state.session.session_id) return;
-  const cal = state.session.calibration;
 
-  // Net top tape reference
-  if (state.overlays.netTape && cal) {
+  if (calibrationController && calibrationController.isActive()) {
+    calibrationController.renderOverlay(ctx, { displayRect: getVideoDisplayRect() });
+    return;
+  }
+
+  const cal = state.session.calibration;
+  const calApi = camCalApi();
+  const hasSavedWireframe = Boolean(
+    state.showCalOverlay &&
+    state.wireframe &&
+    isCameraCalibrated(state.session) &&
+    calApi &&
+    typeof calApi.drawWireframeOverlay === "function"
+  );
+
+  if (hasSavedWireframe) {
+    calApi.drawWireframeOverlay(ctx, state.wireframe, toCanvasPt);
+  }
+
+  // Net top tape reference (for legacy sessions or when 3D wireframe is toggled off)
+  if (state.overlays.netTape && cal && !hasSavedWireframe) {
     const lp = toCanvasPt(cal.left_point);
     const rp = toCanvasPt(cal.right_point);
     const tapeCol = cal.is_manual ? "#38bdf8" : "rgba(248, 250, 252, 0.85)";
@@ -559,36 +903,6 @@ function renderStudioOverlay(ctx, player, frameIdx) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
       ctx.fill();
-    }
-  }
-
-  // Live 2-click Net Calibration preview
-  if (state.calibratingNet) {
-    if (state.calFirstPoint) {
-      const p1 = toCanvasPt(state.calFirstPoint);
-      ctx.fillStyle = "#facc15";
-      ctx.beginPath();
-      ctx.arc(p1.x, p1.y, 6, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (state.calHoverPt) {
-        const p2 = toCanvasPt(state.calHoverPt);
-        strokeLineWithHalo(ctx, p1.x, p1.y, p2.x, p2.y, "#facc15", 2.2, [6, 4]);
-        const pxSpan = Math.hypot(
-          state.calHoverPt.x - state.calFirstPoint.x,
-          state.calHoverPt.y - state.calFirstPoint.y
-        );
-        drawBadge(ctx, `Span ${Math.round(pxSpan)}px (9.0m)`, p2.x + 12, p2.y - 6, "#facc15");
-      }
-    } else if (state.calHoverPt) {
-      const chPt = toCanvasPt(state.calHoverPt);
-      ctx.save();
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(chPt.x, chPt.y, 8, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
     }
   }
 
@@ -739,7 +1053,7 @@ function renderStudioOverlay(ctx, player, frameIdx) {
       ctx.restore();
 
       if (state.overlays.inlineStats) {
-        const netHeightM = cal ? cal.net_height_m : 2.43;
+        const netHeightM = getEffectiveNetHeightM(state.session);
         const htText = hm.contact_height_cm !== null
           ? formatHeightCm(hm.contact_height_cm, netHeightM)
           : `${hm.contact_height_px >= 0 ? "+" : ""}${hm.contact_height_px.toFixed(0)}px`;
@@ -961,9 +1275,13 @@ function renderPlaysList() {
     if (state.session) {
       const unanalysed = state.session.analysed_ranges === null;
       if (state.session.status === "ready") {
-        msg = unanalysed
-          ? "No plays yet. Mark ranges on the timeline, then press Analyse."
-          : "No set-and-hit plays found.";
+        if (unanalysed && !isCameraCalibrated(state.session)) {
+          msg = "Calibrate the camera first, then mark ranges (or analyse the whole video).";
+        } else {
+          msg = unanalysed
+            ? "No plays yet. Mark ranges on the timeline, then press Analyse."
+            : "No set-and-hit plays found.";
+        }
       } else if (state.session.status === "queued" && unanalysed) {
         msg = "Preparing video...";
       } else {
@@ -1288,9 +1606,22 @@ function updateStatusPill(sess) {
 function applySession(sess, resetVideoSrc) {
   const prevId = state.session ? state.session.session_id : null;
   state.session = sess;
+  if (sess.wireframe !== undefined) {
+    state.wireframe = sess.wireframe || null;
+  } else if (!isCameraCalibrated(sess)) {
+    state.wireframe = null;
+  } else if (prevId !== sess.session_id) {
+    state.wireframe = null;
+  }
+  if (isCameraCalibrated(sess) && !state.wireframe) {
+    void ensureSessionWireframe(sess.session_id);
+  }
+
   updateStatusPill(sess);
   updateCalScaleBadge();
-  els.netHeightSelect.value = String(sess.calibration.net_height_m || 2.43);
+  if (!calibrationController || !calibrationController.isActive()) {
+    syncNetHeightSelects(getEffectiveNetHeightM(sess));
+  }
 
   const studioActive = state.activeTab === "studio";
   if (resetVideoSrc || prevId !== sess.session_id) {
@@ -1365,30 +1696,26 @@ async function refreshSessionsDropdown() {
   }
 }
 
-function setInteractiveMode(calNet, reassign) {
-  state.calibratingNet = calNet;
-  state.calFirstPoint = null;
+function setInteractiveMode(reassign) {
+  const on = Boolean(reassign);
+  if (on && calibrationController && calibrationController.isActive()) {
+    calibrationController.cancel();
+  }
   state.calHoverPt = null;
-  state.reassigningHitter = reassign;
+  state.reassigningHitter = on;
   state.hoverTrackId = null;
 
-  els.calibrateNetBtn.classList.toggle("active-mode", calNet);
-  els.reassignHitterBtn.classList.toggle("active-mode", reassign);
-  mediaPlayer.setCanvasInteractive(calNet || reassign);
+  els.reassignHitterBtn.classList.toggle("active-mode", on);
+  mediaPlayer.setCanvasInteractive(on || Boolean(calibrationController && calibrationController.isActive()));
 
-  const inMode = calNet || reassign;
-  els.modeHint.classList.toggle("hidden", !inMode);
-  els.modeHint.classList.toggle("highlight", inMode);
-  els.cancelModeBtn.classList.toggle("hidden", !inMode);
-  els.shortcutLegend.classList.toggle("hidden", inMode);
+  els.modeHint.classList.toggle("hidden", !on);
+  els.modeHint.classList.toggle("highlight", on);
+  els.cancelModeBtn.classList.toggle("hidden", !on);
+  els.shortcutLegend.classList.toggle("hidden", on);
 
-  if (calNet) {
-    els.modeHint.textContent = "Step 1/2: Click the LEFT antenna top-tape corner on the video.";
-  } else if (reassign) {
-    els.modeHint.textContent = "Click any attacking player skeleton on the video to set as Active Hitter.";
-  } else {
-    els.modeHint.textContent = "";
-  }
+  els.modeHint.textContent = on
+    ? "Click any attacking player skeleton on the video to set as Active Hitter."
+    : "";
   renderOverlay();
 }
 
@@ -1441,11 +1768,13 @@ async function submitVideoFile(file) {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      els.loadError.textContent = err.detail || "Upload failed.";
+      els.loadError.textContent = formatApiErrorDetail(err.detail, "Upload failed.");
       if (!els.loadDialog.open) els.loadDialog.showModal();
       return;
     }
     const sess = await res.json();
+    cancelCameraCalibration();
+    setInteractiveMode(false);
     if (els.loadDialog.open) els.loadDialog.close();
     if (isServeMode && window.HaiQServeTab && typeof window.HaiQServeTab.onVideoLoaded === "function") {
       await window.HaiQServeTab.onVideoLoaded(sess);
@@ -1502,40 +1831,21 @@ function setupEventListeners() {
       syncActiveKeyframeHighlight(frameIdx);
     },
     onCanvasMouseMove: (pt) => {
-      if (!state.session || (!state.calibratingNet && !state.reassigningHitter)) return;
+      if (calibrationController && calibrationController.isActive()) return;
+      if (!state.session || !state.reassigningHitter) return;
       state.calHoverPt = pt;
       renderOverlay();
     },
     onCanvasMouseLeave: () => {
+      if (calibrationController && calibrationController.isActive()) return;
       if (!state.calHoverPt && state.hoverTrackId === null) return;
       state.calHoverPt = null;
       state.hoverTrackId = null;
       renderOverlay();
     },
     onCanvasClick: async (pt) => {
+      if (calibrationController && calibrationController.isActive()) return;
       if (!state.session) return;
-
-      if (state.calibratingNet) {
-        if (!state.calFirstPoint) {
-          state.calFirstPoint = pt;
-          els.modeHint.textContent = "Step 2/2: Now click the RIGHT antenna top-tape corner.";
-          renderOverlay();
-        } else {
-          const leftPt = pt.x >= state.calFirstPoint.x ? state.calFirstPoint : pt;
-          const rightPt = pt.x >= state.calFirstPoint.x ? pt : state.calFirstPoint;
-          const updated = await apiPostJson(
-            `/api/sessions/${encodeURIComponent(state.session.session_id)}/calibration`,
-            {
-              left_point: leftPt,
-              right_point: rightPt,
-              net_height_m: parseFloat(els.netHeightSelect.value),
-            }
-          );
-          setInteractiveMode(false, false);
-          applySession(updated, false);
-        }
-        return;
-      }
 
       if (state.reassigningHitter) {
         const play = getActivePlay();
@@ -1546,15 +1856,15 @@ function setupEventListeners() {
             `/api/sessions/${encodeURIComponent(state.session.session_id)}/plays/${encodeURIComponent(play.play_id)}/hitter`,
             { track_id: bestId }
           );
-          setInteractiveMode(false, false);
+          setInteractiveMode(false);
           applySession(updated, false);
         }
       }
     },
     onKeyDown: (ev, player) => {
-      if (ev.code === "Escape" && (state.calibratingNet || state.reassigningHitter)) {
+      if (ev.code === "Escape" && state.reassigningHitter) {
         ev.preventDefault();
-        setInteractiveMode(false, false);
+        setInteractiveMode(false);
         return true;
       }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
@@ -1587,10 +1897,11 @@ function setupEventListeners() {
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", active ? "true" : "false");
     });
+    cancelCameraCalibration();
+    if (state.reassigningHitter) {
+      setInteractiveMode(false);
+    }
     if (isServe) {
-      if (state.calibratingNet || state.reassigningHitter) {
-        setInteractiveMode(false, false);
-      }
       mediaPlayer.pause();
       if (window.HaiQServeTab && typeof window.HaiQServeTab.onTabActivated === "function") {
         window.HaiQServeTab.onTabActivated();
@@ -1626,7 +1937,18 @@ function setupEventListeners() {
     mediaPlayer,
     getActiveTab: () => state.activeTab,
     getStudioSession: () => state.session,
+    getStudioWireframe: () => state.wireframe,
     syncStudioToVideoSession,
+    openCameraCalibration,
+    cancelCameraCalibration,
+    isCalibrating: () => Boolean(calibrationController && calibrationController.isActive()),
+    renderCalibrationOverlay: (ctx, displayRect) => {
+      if (calibrationController && calibrationController.isActive()) {
+        calibrationController.renderOverlay(ctx, { displayRect });
+        return true;
+      }
+      return false;
+    },
   };
   els.loadDialog.addEventListener("click", (ev) => {
     if (ev.target === els.loadDialog) els.loadDialog.close();
@@ -1699,6 +2021,8 @@ function setupEventListeners() {
         skip_analysis: isServeMode,
         ...(isServeMode ? {} : { session_mode: els.loadSessionModeSelect.value }),
       });
+      cancelCameraCalibration();
+      setInteractiveMode(false);
       els.loadDialog.close();
       if (isServeMode && window.HaiQServeTab && typeof window.HaiQServeTab.onVideoLoaded === "function") {
         await window.HaiQServeTab.onVideoLoaded(sess);
@@ -1718,6 +2042,8 @@ function setupEventListeners() {
   els.sessionSelect.addEventListener("change", async () => {
     const sid = els.sessionSelect.value;
     if (!sid) return;
+    cancelCameraCalibration();
+    setInteractiveMode(false);
     const res = await fetch(`/api/sessions/${encodeURIComponent(sid)}`, { credentials: "same-origin" });
     if (res.ok) applySession(await res.json(), true);
   });
@@ -1733,17 +2059,57 @@ function setupEventListeners() {
     });
   });
 
-  els.calibrateNetBtn.addEventListener("click", () => {
-    if (!state.session) return;
-    setInteractiveMode(!state.calibratingNet, false);
-  });
+  if (els.calibrateCameraBtn) {
+    els.calibrateCameraBtn.addEventListener("click", () => {
+      if (!state.session) return;
+      if (calibrationController && calibrationController.isActive()) {
+        cancelCameraCalibration();
+      } else {
+        openCameraCalibration({ sourceTab: "studio" });
+      }
+    });
+  }
+
+  if (els.studioToggleCalOverlayBtn) {
+    els.studioToggleCalOverlayBtn.addEventListener("click", () => {
+      state.showCalOverlay = !state.showCalOverlay;
+      els.studioToggleCalOverlayBtn.classList.toggle("active", state.showCalOverlay);
+      els.studioToggleCalOverlayBtn.setAttribute("aria-pressed", String(state.showCalOverlay));
+      renderOverlay();
+    });
+  }
+
+  if (els.calUndoBtn) {
+    els.calUndoBtn.addEventListener("click", () => {
+      if (calibrationController) calibrationController.undo();
+    });
+  }
+  if (els.calResetBtn) {
+    els.calResetBtn.addEventListener("click", () => {
+      if (calibrationController) calibrationController.reset();
+    });
+  }
+  if (els.calSaveBtn) {
+    els.calSaveBtn.addEventListener("click", () => {
+      if (calibrationController) void calibrationController.save();
+    });
+  }
+  if (els.calCancelBtn) {
+    els.calCancelBtn.addEventListener("click", () => {
+      cancelCameraCalibration();
+    });
+  }
 
   els.reassignHitterBtn.addEventListener("click", () => {
     if (!getActivePlay()) return;
-    setInteractiveMode(false, !state.reassigningHitter);
+    setInteractiveMode(!state.reassigningHitter);
   });
 
   const updateAnalyseLabel = (ranges) => {
+    if (state.session && !isCameraCalibrated(state.session)) {
+      els.rerunDetectionLabel.textContent = "Calibrate camera first";
+      return;
+    }
     els.rerunDetectionLabel.textContent = ranges.length
       ? `Analyse ${ranges.length} range${ranges.length === 1 ? "" : "s"}`
       : "Analyse whole video";
@@ -1810,10 +2176,11 @@ function setupEventListeners() {
   }
 
   els.rerunDetectionBtn.addEventListener("click", async () => {
-    if (!state.session) return;
+    if (!state.session || !isCameraCalibrated(state.session)) return;
     const ranges = mediaPlayer.getRanges();
     if (!(await mediaPlayer.confirmWholeVideo())) return;
-    setInteractiveMode(false, false);
+    cancelCameraCalibration();
+    setInteractiveMode(false);
     els.rerunDetectionBtn.disabled = true;
     els.exportStatus.classList.remove("is-error");
     els.exportStatus.textContent = "";
@@ -1832,25 +2199,66 @@ function setupEventListeners() {
   });
 
   els.cancelModeBtn.addEventListener("click", () => {
-    setInteractiveMode(false, false);
+    setInteractiveMode(false);
   });
 
-  els.netHeightSelect.addEventListener("change", async () => {
+  async function handleNetHeightChange(rawVal) {
+    const netHeightM = parseFloat(rawVal);
+    if (!Number.isFinite(netHeightM)) return;
+    syncNetHeightSelects(netHeightM);
+    if (calibrationController && calibrationController.isActive()) {
+      await calibrationController.setNetHeight(netHeightM);
+      return;
+    }
     if (!state.session) return;
-    const cal = state.session.calibration;
-    const updated = await apiPostJson(
-      `/api/sessions/${encodeURIComponent(state.session.session_id)}/calibration`,
-      {
-        left_point: cal.left_point,
-        right_point: cal.right_point,
-        net_height_m: parseFloat(els.netHeightSelect.value),
+    if (isCameraCalibrated(state.session)) {
+      try {
+        const result = await apiPostJson(
+          `/api/sessions/${encodeURIComponent(state.session.session_id)}/camera-calibration`,
+          {
+            landmarks: state.session.camera_calibration.landmarks,
+            net_height_m: netHeightM,
+          }
+        );
+        handleCalibrationSaved(result);
+      } catch (err) {
+        els.exportStatus.classList.add("is-error");
+        els.exportStatus.textContent = err.message;
+        syncNetHeightSelects(getEffectiveNetHeightM(state.session));
       }
-    );
-    applySession(updated, false);
+      return;
+    }
+    const cal = state.session.calibration;
+    if (!cal || !cal.is_manual) return;
+    try {
+      const updated = await apiPostJson(
+        `/api/sessions/${encodeURIComponent(state.session.session_id)}/calibration`,
+        {
+          left_point: cal.left_point,
+          right_point: cal.right_point,
+          net_height_m: netHeightM,
+        }
+      );
+      applySession(updated, false);
+    } catch (err) {
+      els.exportStatus.classList.add("is-error");
+      els.exportStatus.textContent = err.message;
+      syncNetHeightSelects(getEffectiveNetHeightM(state.session));
+    }
+  }
+
+  els.netHeightSelect.addEventListener("change", () => {
+    void handleNetHeightChange(els.netHeightSelect.value);
   });
+
+  if (els.calDockNetHeightSelect) {
+    els.calDockNetHeightSelect.addEventListener("change", () => {
+      void handleNetHeightChange(els.calDockNetHeightSelect.value);
+    });
+  }
 
   els.addPlayBtn.addEventListener("click", async () => {
-    if (!state.session) return;
+    if (!state.session || !isCameraCalibrated(state.session)) return;
     els.addPlayBtn.disabled = true;
     try {
       const updated = await apiPostJson(

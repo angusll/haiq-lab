@@ -14,10 +14,18 @@ from haiq_lab.calibration import (
     cm_per_px,
     compute_pin_distance_m,
     height_above_tape,
+    net_gap_cm,
     net_ground_y_at,
+    normalized_net_u,
     tape_y_at,
 )
-from haiq_lab.models import NetCalibration, Point2D
+from haiq_lab.camera_calibration import (
+    REQUIRED_LANDMARK_KEYS,
+    landmark_world_point,
+    project_world_to_image,
+    solve_camera_calibration,
+)
+from haiq_lab.models import CalibrationLandmark, CameraCalibration, NetCalibration, Point2D
 from haiq_lab.video_io import iter_video_frames
 
 
@@ -71,6 +79,7 @@ def test_mirrored_attack_zones_and_pin_distance_reversed_clicks() -> None:
     flat = NetCalibration(left_point=Point2D(x=500.0, y=300.0), right_point=Point2D(x=500.0, y=300.0))
     assert classify_attack_zone(flat, 120.0) == "Zone 3 (Middle)"
     assert compute_pin_distance_m(flat, 120.0) is None
+    assert net_gap_cm(flat, 100.0, 200.0) is None
 
 
 def test_auto_detect_tilted_net_tape(synthetic_clip: tuple[Path, dict]) -> None:
@@ -118,3 +127,83 @@ def test_auto_detect_prefers_top_tape_over_bottom_tape() -> None:
     assert px_above == pytest.approx(75.0, abs=6.0)
     assert cm_above is not None
     assert abs(cm_above - 100.0) <= 10.0
+
+
+def _synthetic_corner_camera(
+    cam_pos: tuple[float, float, float] = (13.0, 8.5, 3.0),
+    look_at: tuple[float, float, float] = (4.5, 0.5, 1.2),
+    f_px: float = 1250.0,
+    width: int = 1920,
+    height: int = 1080,
+    net_height_m: float = 2.43,
+) -> tuple[CameraCalibration, NetCalibration]:
+    C = np.array([cam_pos[0], -cam_pos[1], cam_pos[2]], dtype=np.float64)
+    target = np.array([look_at[0], -look_at[1], look_at[2]], dtype=np.float64)
+    fwd = target - C
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    R = np.vstack([right, down, fwd])
+    t = -R @ C
+    K = np.array([[f_px, 0.0, width / 2.0], [0.0, f_px, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    landmarks: list[CalibrationLandmark] = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, net_height_m)
+        p_cam = R @ np.array([xm, -ym, zm], dtype=np.float64) + t
+        uv = K @ (p_cam / p_cam[2])
+        landmarks.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+
+    cam = solve_camera_calibration(landmarks, width, height, net_height_m=net_height_m)
+    lm_map = {lm.key: lm for lm in landmarks}
+    net_cal = NetCalibration(
+        left_point=Point2D(x=lm_map["net_left_top"].x, y=lm_map["net_left_top"].y),
+        right_point=Point2D(x=lm_map["net_right_top"].x, y=lm_map["net_right_top"].y),
+        net_height_m=net_height_m,
+        is_manual=True,
+    )
+    return cam, net_cal
+
+
+def test_height_above_tape_and_zone_perspective_correct_from_corner() -> None:
+    cam, net_cal = _synthetic_corner_camera()
+
+    pt_z4 = project_world_to_image(cam, 1.0, 0.0, 3.13)
+    pt_z2 = project_world_to_image(cam, 8.0, 0.0, 3.13)
+    assert pt_z4 is not None and pt_z2 is not None
+    x4, y4 = pt_z4
+    x2, y2 = pt_z2
+
+    # 2D NetCalibration severely skews heights from a steep corner angle
+    _, cm4_2d = height_above_tape(net_cal, x4, y4)
+    _, cm2_2d = height_above_tape(net_cal, x2, y2)
+    assert cm4_2d is not None and cm2_2d is not None
+    assert abs(cm2_2d - cm4_2d) > 25.0
+
+    # 3D camera calibration restores uniform perspective-correct height on both sides
+    _, cm4_3d = height_above_tape(net_cal, x4, y4, camera_cal=cam)
+    _, cm2_3d = height_above_tape(net_cal, x2, y2, camera_cal=cam)
+    assert cm4_3d == pytest.approx(70.0, abs=3.0)
+    assert cm2_3d == pytest.approx(70.0, abs=3.0)
+
+    assert classify_attack_zone(net_cal, x4, y=y4, camera_cal=cam) == "Zone 4 (Left)"
+    assert classify_attack_zone(net_cal, x2, y=y2, camera_cal=cam) == "Zone 2 (Right)"
+    assert classify_attack_zone(net_cal, x4, team_side="opponent", y=y4, camera_cal=cam) == "Opp Zone 2 (Right)"
+    assert classify_attack_zone(net_cal, x2, team_side="opponent", y=y2, camera_cal=cam) == "Opp Zone 4 (Left)"
+
+    assert compute_pin_distance_m(net_cal, x4, y=y4, camera_cal=cam) == pytest.approx(1.0, abs=0.1)
+    assert compute_pin_distance_m(net_cal, x2, y=y2, camera_cal=cam) == pytest.approx(1.0, abs=0.1)
+
+    gap_left = project_world_to_image(cam, 4.0, 0.0, 2.43)
+    gap_right = project_world_to_image(cam, 4.6, 0.0, 2.43)
+    assert gap_left is not None and gap_right is not None
+    assert normalized_net_u(net_cal, gap_left[0], camera_cal=cam) == pytest.approx(4.0 / 9.0, abs=0.02)
+    assert net_gap_cm(net_cal, gap_left[0], gap_right[0], camera_cal=cam) == pytest.approx(60.0, abs=3.0)
+
+    # Uncalibrated CameraCalibration falls back cleanly to legacy NetCalibration
+    uncal = cam.model_copy(update={"is_calibrated": False})
+    assert height_above_tape(net_cal, x4, y4, camera_cal=uncal)[1] == pytest.approx(cm4_2d, abs=0.1)
+    scale_2d = cm_per_px(net_cal)
+    assert scale_2d is not None
+    assert net_gap_cm(net_cal, 100.0, 200.0) == pytest.approx(100.0 * scale_2d, abs=0.2)
