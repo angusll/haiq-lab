@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
-from vball_analyser.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
-from vball_analyser.serve_geometry import (
+from haiq_lab.camera_calibration import (
+    REQUIRED_LANDMARK_KEYS,
+    project_image_to_floor,
+    solve_camera_calibration,
+)
+from haiq_lab.models import CalibrationLandmark, CourtCalibration, PasserPosition, Point2D, ServeEvent
+from haiq_lab.serve_geometry import (
     DEFAULT_SETTER_TARGET,
     clamp_setter_target,
     classify_serve,
     compute_court_homography,
     compute_distribution_summary,
     compute_receive_summary,
+    court_calibration_from_camera,
     default_passer_formation,
     infer_slot_label,
     interpolate_court_from_net,
+    normalize_court_calibration,
     normalize_receive_ring_radii,
     project_court_to_image,
     project_image_to_court,
@@ -448,3 +456,84 @@ def test_vulnerability_splits_by_slot_and_by_passer_with_legacy_fallback() -> No
 
     assert [r.passer_label for r in drill.by_passer] == ["P1", "P2", "P3", "Unassigned"]
     assert drill.by_passer[0].splits.seam.count == 1
+
+
+def _corner_camera_landmarks(net_height_m: float = 2.43) -> tuple[list[CalibrationLandmark], np.ndarray, np.ndarray, np.ndarray]:
+    """Generate synthetic 1920x1080 pinhole projections from a steep corner camera."""
+    width, height, f_px = 1920, 1080, 1250.0
+    cam_pos = np.array([11.5, -9.5, 3.0], dtype=np.float64)
+    target = np.array([4.5, -1.0, 1.0], dtype=np.float64)
+    fwd = target - cam_pos
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    R = np.vstack([right, down, fwd])
+    t = -R @ cam_pos
+    K = np.array([[f_px, 0.0, width / 2.0], [0.0, f_px, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    world_map = {
+        "net_left_top": (0.0, 0.0, net_height_m),
+        "net_right_top": (9.0, 0.0, net_height_m),
+        "center_left": (0.0, 0.0, 0.0),
+        "center_right": (9.0, 0.0, 0.0),
+        "attack_right": (9.0, 3.0, 0.0),
+        "attack_left": (0.0, 3.0, 0.0),
+    }
+    landmarks: list[CalibrationLandmark] = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = world_map[key]
+        p_cam = R @ np.array([xm, -ym, zm], dtype=np.float64) + t
+        uv = K @ (p_cam / p_cam[2])
+        landmarks.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+    return landmarks, K, R, t
+
+
+def test_court_calibration_from_camera_uses_exact_3d_floor_homography() -> None:
+    landmarks, K, R, t = _corner_camera_landmarks(net_height_m=2.24)
+    cam = solve_camera_calibration(landmarks, image_width=1920, image_height=1080, net_height_m=2.24)
+    cal = court_calibration_from_camera(cam)
+
+    assert cal.method == "camera_3d"
+    assert cal.is_calibrated is True
+    assert cal.net_height_m == 2.24
+    assert cal.floor_homography is not None
+    assert len(cal.floor_homography) == 3
+    assert all(len(row) == 3 for row in cal.floor_homography)
+
+    H, H_inv = compute_court_homography(cal)
+    for xm, ym in [(1.5, 1.5), (4.5, 5.5), (7.8, 8.2), (2.2, 6.8)]:
+        p_cam = R @ np.array([xm, -ym, 0.0], dtype=np.float64) + t
+        uv = K @ (p_cam / p_cam[2])
+        u, v = float(uv[0]), float(uv[1])
+        cx, cy = project_image_to_court(H, u, v)
+        fx, fy = project_image_to_floor(cam, u, v)
+        assert cx == pytest.approx(fx, abs=0.001)
+        assert cy == pytest.approx(fy, abs=0.001)
+        ru, rv = project_court_to_image(H_inv, cx, cy)
+        assert ru == pytest.approx(u, abs=1.0)
+        assert rv == pytest.approx(v, abs=1.0)
+
+    # normalize_court_calibration preserves floor_homography and method
+    norm = normalize_court_calibration(cal)
+    assert norm.method == "camera_3d"
+    assert norm.floor_homography == cal.floor_homography
+    assert norm.front_left == cal.front_left
+    assert norm.front_right == cal.front_right
+
+    # Invalid 3D floor_homography values must raise ValueError
+    bad_shape = cal.model_copy(update={"floor_homography": [[1.0, 0.0], [0.0, 1.0]]})
+    with pytest.raises(ValueError):
+        compute_court_homography(bad_shape)
+
+    singular = cal.model_copy(update={"floor_homography": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]})
+    with pytest.raises(ValueError):
+        compute_court_homography(singular)
+
+    non_finite = cal.model_copy(update={"floor_homography": [[1.0, 0.0, 0.0], [0.0, float("nan"), 0.0], [0.0, 0.0, 1.0]]})
+    with pytest.raises(ValueError):
+        compute_court_homography(non_finite)
+
+    # Missing required landmark raises ValueError
+    incomplete_cam = cam.model_copy(update={"landmarks": [lm for lm in cam.landmarks if lm.key != "attack_left"]})
+    with pytest.raises(ValueError):
+        court_calibration_from_camera(incomplete_cam)

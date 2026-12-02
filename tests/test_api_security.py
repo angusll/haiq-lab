@@ -8,10 +8,10 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser.config import PROJECT_ROOT, STATIC_DIR, AppConfig
-from vball_analyser.detector import SyntheticColorPredictor, analyse_play_window
-from vball_analyser.app import create_app
-from vball_analyser.storage import SessionStore
+from haiq_lab.config import PROJECT_ROOT, STATIC_DIR, AppConfig
+from haiq_lab.detector import SyntheticColorPredictor, analyse_play_window
+from haiq_lab.app import create_app
+from haiq_lab.storage import SessionStore
 
 
 def _make_test_client(tmp_path: Path, max_upload_bytes: int = 50 * 1024 * 1024) -> tuple[TestClient, AppConfig]:
@@ -19,7 +19,7 @@ def _make_test_client(tmp_path: Path, max_upload_bytes: int = 50 * 1024 * 1024) 
     allowed_dir.mkdir(parents=True, exist_ok=True)
     cfg = AppConfig(
         data_dir=tmp_path / "data",
-        secret_file=tmp_path / ".vball_secret",
+        secret_file=tmp_path / ".haiq_secret",
         allowed_local_dirs=(allowed_dir,),
         max_upload_bytes=max_upload_bytes,
     )
@@ -103,10 +103,40 @@ def test_path_traversal_prefix_bypass_magic_bytes_and_size_limit(tmp_path: Path)
         assert r_big.status_code == 413
 
 
+def _synthetic_landmarks_payload(
+    width: int = 1280,
+    height: int = 720,
+    net_height_m: float = 2.43,
+) -> list[dict]:
+    import numpy as np
+
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
+
+    c_w = np.array([4.5, -11.0, 3.3], dtype=np.float64)
+    target = np.array([4.5, 0.0, 1.2], dtype=np.float64)
+    fwd = target - c_w
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    r_mat = np.vstack([right, down, fwd])
+    t_vec = -r_mat @ c_w
+    k_mat = np.array([[1100.0, 0.0, width / 2.0], [0.0, 1100.0, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    landmarks = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, net_height_m=net_height_m)
+        p_cam = r_mat @ np.array([xm, -ym, zm], dtype=np.float64) + t_vec
+        uv = k_mat @ (p_cam / p_cam[2])
+        landmarks.append({"key": key, "x": float(uv[0]), "y": float(uv[1])})
+    return landmarks
+
+
 def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Path) -> None:
     client, cfg = _make_test_client(tmp_path)
     video_path = cfg.allowed_local_dirs[0] / "baseline_clip.mp4"
     gt = make_synthetic_baseline_video(video_path, duration_s=3.0, fps=24)
+    landmarks = _synthetic_landmarks_payload(net_height_m=2.43)
 
     with client:
         csrf = client.get("/api/csrf").json()["csrf_token"]
@@ -117,11 +147,12 @@ def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Pat
         )
         assert create_res.status_code == 200
         create_body = create_res.json()
-        assert create_body["status"] == "queued"
-        assert create_body["analysed_ranges"] == [[0.0, create_body["metadata"]["duration_s"]]]
         sid = create_body["session_id"]
+        assert create_body["camera_calibration"] is None
+        assert create_body["analysed_ranges"] is None
+        assert create_body["plays"] == []
 
-        # Poll until background pipeline reaches ready
+        # Poll until web preparation reaches ready (no auto-analysis before calibration)
         sess = None
         deadline = time.monotonic() + 30.0
         while time.monotonic() < deadline:
@@ -133,6 +164,46 @@ def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Pat
             time.sleep(0.25)
         assert sess is not None
         assert sess["status"] == "ready"
+        assert sess["plays"] == []
+
+        # Mandatory calibration gate blocks analysis before calibration
+        blocked_rerun = client.post(f"/api/sessions/{sid}/rerun", headers={"X-CSRF-Token": csrf}, json={})
+        assert blocked_rerun.status_code == 400
+        assert "Calibrate the camera" in blocked_rerun.json()["detail"]
+
+        # Unified 3D camera calibration unlocks analysis
+        r_cam = client.post(
+            f"/api/sessions/{sid}/camera-calibration",
+            json={"landmarks": landmarks, "net_height_m": 2.43},
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert r_cam.status_code == 200
+        assert r_cam.json()["session"]["camera_calibration"]["is_calibrated"] is True
+        assert r_cam.json()["session"]["calibration"]["is_manual"] is True
+
+        # Re-run detection requires CSRF and preserves calibration
+        r_no_csrf = client.post(f"/api/sessions/{sid}/rerun", json={})
+        assert r_no_csrf.status_code == 403
+
+        r_rerun = client.post(f"/api/sessions/{sid}/rerun", headers={"X-CSRF-Token": csrf}, json={})
+        assert r_rerun.status_code == 200
+        assert r_rerun.json()["status"] == "queued"
+        assert r_rerun.json()["analysed_ranges"] == [[0.0, create_body["metadata"]["duration_s"]]]
+        assert r_rerun.json()["calibration"]["is_manual"] is True
+
+        sess = None
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline:
+            r = client.get(f"/api/sessions/{sid}")
+            assert r.status_code == 200
+            sess = r.json()
+            if sess["status"] in ("ready", "error"):
+                break
+            time.sleep(0.25)
+        assert sess is not None
+        assert sess["status"] == "ready"
+        assert sess["calibration"]["is_manual"] is True
+        assert sess["camera_calibration"]["is_calibrated"] is True
         assert len(sess["plays"]) >= 1
         play = sess["plays"][0]
 
@@ -142,19 +213,6 @@ def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Pat
         assert r_range.headers["Accept-Ranges"] == "bytes"
         assert r_range.headers["Content-Range"].startswith("bytes 0-1023/")
         assert len(r_range.content) == 1024
-
-        # 2-click calibration update
-        r_cal = client.post(
-            f"/api/sessions/{sid}/calibration",
-            json={
-                "left_point": {"x": gt["left_pt"][0], "y": gt["left_pt"][1]},
-                "right_point": {"x": gt["right_pt"][0], "y": gt["right_pt"][1]},
-                "net_height_m": 2.43,
-            },
-            headers={"X-CSRF-Token": csrf},
-        )
-        assert r_cal.status_code == 200
-        assert r_cal.json()["calibration"]["is_manual"] is True
 
         # Reassign hitter to another cached track
         alt_track = next(t["track_id"] for t in play["tracks"] if t["track_id"] != play["hitter_track_id"])
@@ -180,28 +238,19 @@ def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Pat
         assert r_dl.headers["X-Content-Type-Options"] == "nosniff"
         assert len(r_dl.content) > 5000
 
-        # Re-run detection requires CSRF and preserves manual calibration
-        r_no_csrf = client.post(f"/api/sessions/{sid}/rerun", json={})
-        assert r_no_csrf.status_code == 403
-
-        r_rerun = client.post(f"/api/sessions/{sid}/rerun", headers={"X-CSRF-Token": csrf}, json={})
-        assert r_rerun.status_code == 200
-        assert r_rerun.json()["status"] == "queued"
-        assert r_rerun.json()["calibration"]["is_manual"] is True
-
-        rerun_ready = None
-        deadline = time.monotonic() + 30.0
-        while time.monotonic() < deadline:
-            r = client.get(f"/api/sessions/{sid}")
-            assert r.status_code == 200
-            rerun_ready = r.json()
-            if rerun_ready["status"] in ("ready", "error"):
-                break
-            time.sleep(0.25)
-        assert rerun_ready is not None
-        assert rerun_ready["status"] == "ready"
-        assert rerun_ready["calibration"]["is_manual"] is True
-        assert len(rerun_ready["plays"]) >= 1
+        # Legacy 2-click calibration update still works (and clears 3D camera calibration)
+        r_cal = client.post(
+            f"/api/sessions/{sid}/calibration",
+            json={
+                "left_point": {"x": gt["left_pt"][0], "y": gt["left_pt"][1]},
+                "right_point": {"x": gt["right_pt"][0], "y": gt["right_pt"][1]},
+                "net_height_m": 2.43,
+            },
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert r_cal.status_code == 200
+        assert r_cal.json()["calibration"]["is_manual"] is True
+        assert r_cal.json()["camera_calibration"] is None
 
 
 def test_studio_mode_and_side_endpoints_csrf_and_validation(tmp_path: Path) -> None:
@@ -277,7 +326,7 @@ def test_static_frontend_and_backend_security_hygiene() -> None:
     assert "<script>" not in index_html
     assert "style=" not in index_html
 
-    src_dir = PROJECT_ROOT / "src" / "vball_analyser"
+    src_dir = PROJECT_ROOT / "src" / "haiq_lab"
     for py_file in src_dir.glob("*.py"):
         text = py_file.read_text(encoding="utf-8")
         assert "0.0.0.0" not in text, f"Server must never bind 0.0.0.0 ({py_file.name})"
@@ -286,26 +335,68 @@ def test_static_frontend_and_backend_security_hygiene() -> None:
 def test_app_config_host_port_env_override(monkeypatch) -> None:
     import pytest
 
-    monkeypatch.delenv("VBALL_HOST", raising=False)
-    monkeypatch.delenv("VBALL_PORT", raising=False)
+    for var in ("HAIQ_HOST", "HAIQ_PORT", "VBALL_HOST", "VBALL_PORT"):
+        monkeypatch.delenv(var, raising=False)
     default_cfg = AppConfig()
     assert default_cfg.bind_host == "127.0.0.1"
     assert default_cfg.default_port == 8081
 
     # Blank / whitespace values fall back cleanly to defaults
-    monkeypatch.setenv("VBALL_HOST", "   ")
-    monkeypatch.setenv("VBALL_PORT", "  ")
+    monkeypatch.setenv("HAIQ_HOST", "   ")
+    monkeypatch.setenv("HAIQ_PORT", "  ")
     blank_cfg = AppConfig()
     assert blank_cfg.bind_host == "127.0.0.1"
     assert blank_cfg.default_port == 8081
 
+    # Legacy VBALL_* aliases still work when HAIQ_* is unset
+    monkeypatch.delenv("HAIQ_HOST", raising=False)
+    monkeypatch.delenv("HAIQ_PORT", raising=False)
     monkeypatch.setenv("VBALL_HOST", "0.0.0.0")
-    monkeypatch.setenv("VBALL_PORT", "9090")
+    monkeypatch.setenv("VBALL_PORT", "9091")
+    legacy_cfg = AppConfig()
+    assert legacy_cfg.bind_host == "0.0.0.0"
+    assert legacy_cfg.default_port == 9091
+
+    # HAIQ_* takes precedence over legacy VBALL_*
+    monkeypatch.setenv("HAIQ_HOST", "127.0.0.2")
+    monkeypatch.setenv("HAIQ_PORT", "9090")
     override_cfg = AppConfig()
-    assert override_cfg.bind_host == "0.0.0.0"
+    assert override_cfg.bind_host == "127.0.0.2"
     assert override_cfg.default_port == 9090
 
     for bad_port in ("not-a-port", "0", "70000"):
-        monkeypatch.setenv("VBALL_PORT", bad_port)
-        with pytest.raises(ValueError, match="VBALL_PORT"):
+        monkeypatch.setenv("HAIQ_PORT", bad_port)
+        with pytest.raises(ValueError, match="HAIQ_PORT"):
             AppConfig()
+
+
+def test_csrf_enforced_on_camera_calibration_endpoints(tmp_path: Path) -> None:
+    client, cfg = _make_test_client(tmp_path)
+    vid = cfg.allowed_local_dirs[0] / "csrf_cal.mp4"
+    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
+    landmarks = _synthetic_landmarks_payload(net_height_m=2.43)
+    payload = {"landmarks": landmarks, "net_height_m": 2.43}
+
+    with client:
+        csrf = client.get("/api/csrf").json()["csrf_token"]
+        hdr = {"X-CSRF-Token": csrf}
+        sid = client.post(
+            "/api/sessions/local",
+            json={"path": str(vid), "skip_analysis": True},
+            headers=hdr,
+        ).json()["session_id"]
+
+        preview_url = f"/api/sessions/{sid}/camera-calibration/preview"
+        save_url = f"/api/sessions/{sid}/camera-calibration"
+
+        assert client.post(preview_url, json=payload).status_code == 403
+        assert client.post(save_url, json=payload).status_code == 403
+        assert client.post(preview_url, json=payload, headers={"X-CSRF-Token": "bogus"}).status_code == 403
+        assert client.post(save_url, json=payload, headers={"X-CSRF-Token": "bogus"}).status_code == 403
+
+        for method in ("put", "delete", "patch"):
+            assert getattr(client, method)(preview_url).status_code == 405
+            assert getattr(client, method)(save_url).status_code == 405
+
+        assert client.post(preview_url, json=payload, headers=hdr).status_code == 200
+        assert client.post(save_url, json=payload, headers=hdr).status_code == 200

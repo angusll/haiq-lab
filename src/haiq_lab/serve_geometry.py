@@ -8,7 +8,8 @@ from typing import Literal
 import cv2
 import numpy as np
 
-from vball_analyser.models import (
+from haiq_lab.models import (
+    CameraCalibration,
     CourtCalibration,
     PasserPosition,
     PasserReceiveSummary,
@@ -95,6 +96,8 @@ def _validate_convex_quad(pts: np.ndarray) -> None:
 
 def normalize_court_calibration(cal: CourtCalibration) -> CourtCalibration:
     """Sort 4 clicked front-3m corners into (front_left, front_right, attack_right, attack_left) regardless of click order."""
+    if cal.method == "camera_3d":
+        return cal.model_copy()
     pts = [cal.front_left, cal.front_right, cal.attack_right, cal.attack_left]
     by_y = sorted(pts, key=lambda p: p.y)
     top_two = sorted(by_y[:2], key=lambda p: p.x)
@@ -110,6 +113,7 @@ def normalize_court_calibration(cal: CourtCalibration) -> CourtCalibration:
         net_right_top=cal.net_right_top,
         sideline_point=cal.sideline_point,
         net_height_m=cal.net_height_m,
+        floor_homography=cal.floor_homography,
     )
 
 
@@ -196,8 +200,45 @@ def interpolate_court_from_net(
     return cal
 
 
+def court_calibration_from_camera(camera_cal: CameraCalibration) -> CourtCalibration:
+    """Convert a unified 3D CameraCalibration into a CourtCalibration preserving its exact floor homography."""
+    lm_map = {lm.key: lm for lm in camera_cal.landmarks}
+    required = ("center_left", "center_right", "attack_right", "attack_left", "net_left_top", "net_right_top")
+    missing = [key for key in required if key not in lm_map]
+    if missing:
+        raise ValueError(f"CameraCalibration missing required landmarks: {', '.join(missing)}")
+
+    def _pt(key: str) -> Point2D:
+        lm = lm_map[key]
+        return Point2D(x=float(lm.x), y=float(lm.y))
+
+    cal = CourtCalibration(
+        front_left=_pt("center_left"),
+        front_right=_pt("center_right"),
+        attack_right=_pt("attack_right"),
+        attack_left=_pt("attack_left"),
+        is_calibrated=True,
+        method="camera_3d",
+        net_left_top=_pt("net_left_top"),
+        net_right_top=_pt("net_right_top"),
+        net_height_m=float(camera_cal.net_height_m),
+        floor_homography=[list(row) for row in camera_cal.floor_homography],
+    )
+    compute_court_homography(cal)
+    return cal
+
+
 def compute_court_homography(cal: CourtCalibration) -> tuple[np.ndarray, np.ndarray]:
-    """Compute (H_img_to_court_m, H_court_m_to_img) from the front 3m rectangle."""
+    """Compute (H_img_to_court_m, H_court_m_to_img) from a 3D floor homography or front-3m quad."""
+    if cal.method == "camera_3d" and cal.floor_homography is not None:
+        H = np.asarray(cal.floor_homography, dtype=np.float64)
+        if H.shape != (3, 3) or not np.all(np.isfinite(H)) or abs(float(np.linalg.det(H))) < 1e-15:
+            raise ValueError("Unable to compute invertible 3D court floor homography.")
+        H_inv = np.linalg.inv(H)
+        if not np.all(np.isfinite(H_inv)):
+            raise ValueError("Unable to invert 3D court floor homography.")
+        return H, H_inv
+
     raw_src = np.array(
         [
             [cal.front_left.x, cal.front_left.y],

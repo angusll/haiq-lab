@@ -11,11 +11,11 @@ import time
 from collections import deque
 from pathlib import Path
 
-from vball_analyser.video_io import validate_video_magic_bytes
+from haiq_lab.video_io import validate_video_magic_bytes
 
 logger = logging.getLogger(__name__)
 
-SESSION_COOKIE_NAME = "vball_session"
+SESSION_COOKIE_NAME = "haiq_session"
 ALLOWED_HTTP_METHODS = frozenset({"GET", "HEAD", "POST"})
 
 SECURITY_HEADERS: dict[str, str] = {
@@ -38,7 +38,7 @@ SECURITY_HEADERS: dict[str, str] = {
 
 def resolve_secret_key(secret_file: Path) -> bytes:
     """Resolve signing key from env, local 0600 file, or secure OS PRNG (no literal fallback)."""
-    env_key = os.environ.get("VBALL_SECRET_KEY", "").strip()
+    env_key = os.environ.get("HAIQ_SECRET_KEY", "").strip() or os.environ.get("VBALL_SECRET_KEY", "").strip()
     if env_key:
         return hashlib.sha256(env_key.encode("utf-8")).digest()
 
@@ -47,7 +47,7 @@ def resolve_secret_key(secret_file: Path) -> bytes:
         if stored:
             return hashlib.sha256(stored.encode("utf-8")).digest()
 
-    logger.warning("VBALL_SECRET_KEY not set; generating ephemeral local secret at %s.", secret_file)
+    logger.warning("HAIQ_SECRET_KEY not set; generating ephemeral local secret at %s.", secret_file)
     generated = secrets.token_hex(32)
     try:
         secret_file.parent.mkdir(parents=True, exist_ok=True)

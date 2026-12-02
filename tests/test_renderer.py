@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vball_analyser.calibration import auto_detect_net_tape
-from vball_analyser.detector import SyntheticColorPredictor, analyse_play_window
-from vball_analyser.renderer import _hud_text, draw_play_overlays, export_annotated_play_mp4
-from vball_analyser.video_io import iter_video_frames, probe_video
+from haiq_lab.calibration import auto_detect_net_tape
+from haiq_lab.detector import SyntheticColorPredictor, analyse_play_window
+from haiq_lab.renderer import _hud_text, draw_play_overlays, export_annotated_play_mp4
+from haiq_lab.video_io import iter_video_frames, probe_video
 
 
 def test_export_annotated_play_mp4_with_contact_freeze(
@@ -42,7 +42,7 @@ def test_export_annotated_play_mp4_with_contact_freeze(
 def test_renderer_draws_opponent_header_and_unopposed_label() -> None:
     import numpy as np
 
-    from vball_analyser.models import BlockSummary, HitterMetrics, NetCalibration, PlayAnalysis, Point2D, SetTrajectory
+    from haiq_lab.models import BlockSummary, HitterMetrics, NetCalibration, PlayAnalysis, Point2D, SetTrajectory
 
     cal = NetCalibration(left_point=Point2D(x=180.0, y=320.0), right_point=Point2D(x=1100.0, y=320.0), is_manual=True)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)

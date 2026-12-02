@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from vball_analyser.app import create_app
-from vball_analyser.config import AppConfig, STATIC_DIR
-from vball_analyser.detector import SyntheticColorPredictor
+from haiq_lab.app import create_app
+from haiq_lab.config import AppConfig, STATIC_DIR
+from haiq_lab.detector import SyntheticColorPredictor
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -29,7 +29,7 @@ def test_frontend_dom_and_static_assets(tmp_path: Path) -> None:
         html = client.get("/").text
         assert html.count("<video") == 1, "App must contain exactly one <video> element"
 
-        # Core layout, tabs, media player slots, range selector, serve & studio analytics controls
+        # Core layout, tabs, media player slots, range selector, unified calibration, serve & studio analytics controls
         for dom_id in (
             "studioPlayerSlot",
             "servePlayerSlot",
@@ -61,6 +61,23 @@ def test_frontend_dom_and_static_assets(tmp_path: Path) -> None:
             "studioSidebarViewGroup",
             "sessionSummaryContainer",
             "loadSessionModeSelect",
+            "calibrateCameraBtn",
+            "calibrateCameraLabel",
+            "studioToggleCalOverlayBtn",
+            "serveCalibrateCameraBtn",
+            "serveCalibrateCameraLabel",
+            "calibrationDock",
+            "calLandmarkGuide",
+            "calDockPhaseBadge",
+            "calDockPrompt",
+            "calDockQuality",
+            "calDockPose",
+            "calDockOptionalGroup",
+            "calDockNetHeightSelect",
+            "calUndoBtn",
+            "calResetBtn",
+            "calSaveBtn",
+            "calCancelBtn",
         ):
             assert f'id="{dom_id}"' in html, f"Missing DOM element: {dom_id}"
 
@@ -85,15 +102,21 @@ def test_frontend_dom_and_static_assets(tmp_path: Path) -> None:
         assert '<form method="dialog"' in dialog_html
         assert 'value="cancel"' in dialog_html and 'value="confirm"' in dialog_html
 
-        # media_player.js must load before app.js and serve_tab.js
+        # media_player.js and camera_calibration.js must load before app.js and serve_tab.js
         mp_idx = html.index("/static/media_player.js")
+        cal_idx = html.index("/static/camera_calibration.js")
         app_idx = html.index("/static/app.js")
         serve_idx = html.index("/static/serve_tab.js")
-        assert mp_idx < app_idx < serve_idx
+        assert mp_idx < cal_idx < app_idx < serve_idx
 
         res_mp = client.get("/static/media_player.js")
         assert res_mp.status_code == 200
-        assert "VBallMediaPlayer" in res_mp.text
+        assert "HaiQMediaPlayer" in res_mp.text
+
+        cal_res = client.get("/static/camera_calibration.js")
+        assert cal_res.status_code == 200
+        assert "HaiQCameraCalibration" in cal_res.text
+
         assert client.get("/static/serve_tab.js").status_code == 200
 
 
@@ -112,6 +135,7 @@ def test_js_syntax() -> None:
     "test_file",
     [
         "test_media_player.mjs",
+        "test_camera_calibration_ui.mjs",
         "test_serve_vulnerability_ui.mjs",
         "test_studio_analytics_ui.mjs",
     ],

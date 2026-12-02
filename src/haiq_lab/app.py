@@ -18,18 +18,33 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from vball_analyser.calibration import auto_detect_net_tape
-from vball_analyser.config import DEFAULT_CONFIG, STATIC_DIR, AppConfig
-from vball_analyser.detector import (
+from haiq_lab.camera_calibration import (
+    calibration_quality,
+    project_court_wireframe,
+    solve_camera_calibration,
+)
+from haiq_lab.config import DEFAULT_CONFIG, STATIC_DIR, AppConfig
+from haiq_lab.detector import (
     FramePredictor,
     YoloGpuPredictor,
     analyse_play_window,
     analyse_play_windows_shared,
     scan_candidate_plays,
 )
-from vball_analyser.models import AnalysisSession, CourtCalibration, PasserPosition, Point2D, ServeSession, TimeRange
-from vball_analyser.renderer import export_annotated_play_mp4
-from vball_analyser.security import (
+from haiq_lab.models import (
+    AnalysisSession,
+    CalibrationLandmark,
+    CameraCalibration,
+    CourtCalibration,
+    NetCalibration,
+    PasserPosition,
+    Point2D,
+    ServeSession,
+    TimeRange,
+    VideoMetadata,
+)
+from haiq_lab.renderer import export_annotated_play_mp4
+from haiq_lab.security import (
     ALLOWED_HTTP_METHODS,
     SECURITY_HEADERS,
     SESSION_COOKIE_NAME,
@@ -38,17 +53,17 @@ from vball_analyser.security import (
     resolve_secret_key,
     validate_local_video_path,
 )
-from vball_analyser.serve_detector import detect_serve_events
-from vball_analyser.serve_geometry import (
+from haiq_lab.serve_detector import detect_serve_events
+from haiq_lab.serve_geometry import (
     compute_distribution_summary,
     compute_receive_summary,
+    court_calibration_from_camera,
     interpolate_court_from_net,
 )
-from vball_analyser.serve_storage import ServeSessionStore
-from vball_analyser.storage import SessionStore, validate_safe_id
-from vball_analyser.video_io import (
+from haiq_lab.serve_storage import ServeSessionStore
+from haiq_lab.storage import SessionStore, validate_safe_id
+from haiq_lab.video_io import (
     ensure_web_playable_mp4,
-    iter_video_frames,
     normalize_ranges,
     parse_byte_range,
     probe_video,
@@ -152,6 +167,11 @@ class CalibrationRequest(BaseModel):
     net_height_m: float = Field(default=2.43, ge=1.8, le=2.7)
 
 
+class CameraCalibrationRequest(BaseModel):
+    landmarks: list[CalibrationLandmark] = Field(min_length=6, max_length=20)
+    net_height_m: float = Field(default=2.43, ge=1.8, le=2.7)
+
+
 class AddPlayRequest(BaseModel):
     center_time_s: float | None = Field(default=None, ge=0.0)
     start_time_s: float | None = Field(default=None, ge=0.0)
@@ -231,7 +251,7 @@ def create_app(
             task.cancel()
 
     app = FastAPI(
-        title="VBall Analyser — Baseline Studio",
+        title="HaiQ Lab — Baseline Studio",
         version="0.1.0",
         docs_url=None,
         redoc_url=None,
@@ -295,20 +315,9 @@ def create_app(
             ranges = ranges or [(0.0, metadata.duration_s)]
             first_start, first_end = ranges[0]
 
-            detected_cal = None
-            if not session.calibration.is_manual:
-                sample_frames = await asyncio.to_thread(
-                    lambda: [bgr for _i, _t, bgr in iter_video_frames(web_mp4, start_s=first_start, end_s=min(first_start + 8.0, first_end), sample_fps=2.0)]
-                )
-                detected_cal = await asyncio.to_thread(auto_detect_net_tape, sample_frames)
-
             def _apply_probe(s: AnalysisSession) -> None:
                 s.metadata = metadata
                 s.analysed_ranges = ranges
-                # Keep a calibration the user set by hand while auto-detection was running
-                if detected_cal is not None and not s.calibration.is_manual:
-                    detected_cal.net_height_m = s.calibration.net_height_m
-                    s.calibration = detected_cal
                 s.progress_pct = 25.0
 
             session = store.mutate_session(session_id, _apply_probe)
@@ -343,6 +352,7 @@ def create_app(
                     sdir,
                     session_mode=latest.session_mode,
                     on_play_ready=_on_play_ready,
+                    camera_cal=latest.camera_calibration,
                 )
 
             _set_fields(status="ready", progress_pct=100.0)
@@ -396,6 +406,60 @@ def create_app(
         task = asyncio.create_task(_run_web_prepare(session_id, source_path))
         active_tasks.add(task)
         task.add_done_callback(active_tasks.discard)
+
+    def _placeholder_net_calibration(metadata: VideoMetadata, net_height_m: float) -> NetCalibration:
+        return NetCalibration(
+            left_point=Point2D(x=round(0.15 * metadata.width, 1), y=round(0.45 * metadata.height, 1)),
+            right_point=Point2D(x=round(0.85 * metadata.width, 1), y=round(0.45 * metadata.height, 1)),
+            net_height_m=net_height_m,
+            is_manual=False,
+        )
+
+    def _session_payload(session: AnalysisSession) -> dict:
+        payload = session.model_dump()
+        cam_cal = session.camera_calibration
+        payload["wireframe"] = (
+            project_court_wireframe(cam_cal)
+            if cam_cal is not None and cam_cal.is_calibrated
+            else None
+        )
+        return payload
+
+    def _require_camera_calibrated(session: AnalysisSession) -> None:
+        if session.camera_calibration is None or not session.camera_calibration.is_calibrated:
+            raise HTTPException(status_code=400, detail="Calibrate the camera before running analysis.")
+
+    async def _finalize_new_video_session(
+        session_id: str,
+        filename: str,
+        source_path: Path,
+        sdir: Path,
+        meta: VideoMetadata,
+        net_height_m: float,
+        skip_analysis: bool,
+        session_mode: Literal["drill", "match"],
+    ) -> AnalysisSession:
+        if skip_analysis:
+            web_mp4 = await asyncio.to_thread(ensure_web_playable_mp4, source_path, sdir)
+            if web_mp4 != source_path:
+                meta = await asyncio.to_thread(probe_video, web_mp4)
+        session = AnalysisSession(
+            session_id=session_id,
+            filename=filename,
+            created_at=datetime.now(timezone.utc).isoformat(),
+            status="ready" if skip_analysis else "queued",
+            progress_pct=100.0 if skip_analysis else 0.0,
+            metadata=meta,
+            calibration=_placeholder_net_calibration(meta, net_height_m),
+            camera_calibration=None,
+            plays=[],
+            analysed_ranges=None,
+            session_mode=session_mode,
+        )
+        store.save_session(session)
+        if not skip_analysis:
+            _schedule_web_prepare(session_id, source_path)
+        return session
 
     @app.get("/")
     async def index(request: Request) -> FileResponse:
@@ -484,30 +548,16 @@ def create_app(
             shutil.rmtree(sdir, ignore_errors=True)
             raise HTTPException(status_code=400, detail="Unable to decode uploaded video.") from exc
 
-        auto_skip = not skip_analysis and meta.duration_s > config.auto_analyse_max_sec
-        initial_cal = auto_detect_net_tape([])
-        initial_cal.net_height_m = net_height_m
-        if skip_analysis:
-            web_mp4 = await asyncio.to_thread(ensure_web_playable_mp4, dest_path, sdir)
-            if web_mp4 != dest_path:
-                meta = await asyncio.to_thread(probe_video, web_mp4)
-        session = AnalysisSession(
+        session = await _finalize_new_video_session(
             session_id=session_id,
             filename=raw_name,
-            created_at=datetime.now(timezone.utc).isoformat(),
-            status="ready" if skip_analysis else "queued",
-            progress_pct=100.0 if skip_analysis else 0.0,
-            metadata=meta,
-            calibration=initial_cal,
-            plays=[],
-            analysed_ranges=None if skip_analysis or auto_skip else [(0.0, meta.duration_s)],
+            source_path=dest_path,
+            sdir=sdir,
+            meta=meta,
+            net_height_m=net_height_m,
+            skip_analysis=skip_analysis,
             session_mode=session_mode,
         )
-        store.save_session(session)
-        if auto_skip:
-            _schedule_web_prepare(session_id, dest_path)
-        elif not skip_analysis:
-            _schedule_analysis(session_id, dest_path)
         return JSONResponse(session.model_dump())
 
     @app.post("/api/sessions/local")
@@ -532,30 +582,16 @@ def create_app(
         sdir = store.create_session_dir(session_id)
         (sdir / "video_path.txt").write_text(str(resolved), encoding="utf-8")
 
-        auto_skip = not body.skip_analysis and meta.duration_s > config.auto_analyse_max_sec
-        initial_cal = auto_detect_net_tape([])
-        initial_cal.net_height_m = body.net_height_m
-        if body.skip_analysis:
-            web_mp4 = await asyncio.to_thread(ensure_web_playable_mp4, resolved, sdir)
-            if web_mp4 != resolved:
-                meta = await asyncio.to_thread(probe_video, web_mp4)
-        session = AnalysisSession(
+        session = await _finalize_new_video_session(
             session_id=session_id,
             filename=resolved.name,
-            created_at=datetime.now(timezone.utc).isoformat(),
-            status="ready" if body.skip_analysis else "queued",
-            progress_pct=100.0 if body.skip_analysis else 0.0,
-            metadata=meta,
-            calibration=initial_cal,
-            plays=[],
-            analysed_ranges=None if body.skip_analysis or auto_skip else [(0.0, meta.duration_s)],
+            source_path=resolved,
+            sdir=sdir,
+            meta=meta,
+            net_height_m=body.net_height_m,
+            skip_analysis=body.skip_analysis,
             session_mode=body.session_mode,
         )
-        store.save_session(session)
-        if auto_skip:
-            _schedule_web_prepare(session_id, resolved)
-        elif not body.skip_analysis:
-            _schedule_analysis(session_id, resolved)
         return JSONResponse(session.model_dump())
 
     @app.get("/api/sessions/{session_id}")
@@ -566,7 +602,7 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail="Session not found.") from exc
-        return JSONResponse(session.model_dump())
+        return JSONResponse(_session_payload(session))
 
     @app.get("/api/sessions/{session_id}/video")
     async def stream_session_video(session_id: str, request: Request) -> Response:
@@ -652,6 +688,69 @@ def create_app(
             raise HTTPException(status_code=404, detail="Session not found.") from exc
         return JSONResponse(updated.model_dump())
 
+    @app.post("/api/sessions/{session_id}/camera-calibration/preview")
+    async def preview_camera_calibration(
+        session_id: str, request: Request, body: CameraCalibrationRequest
+    ) -> JSONResponse:
+        _require_csrf(request)
+        try:
+            session = store.load_session(session_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Session not found.") from exc
+
+        try:
+            cam_cal = solve_camera_calibration(
+                body.landmarks,
+                image_width=session.metadata.width,
+                image_height=session.metadata.height,
+                net_height_m=body.net_height_m,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return JSONResponse(
+            {
+                "camera_calibration": cam_cal.model_dump(),
+                "wireframe": project_court_wireframe(cam_cal),
+                "quality": calibration_quality(cam_cal.reprojection_error_px),
+            }
+        )
+
+    @app.post("/api/sessions/{session_id}/camera-calibration")
+    async def save_camera_calibration_endpoint(
+        session_id: str, request: Request, body: CameraCalibrationRequest
+    ) -> JSONResponse:
+        _require_csrf(request)
+        try:
+            store.load_session(session_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Session not found.") from exc
+
+        try:
+            updated = store.save_camera_calibration(
+                session_id,
+                body.landmarks,
+                net_height_m=body.net_height_m,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Session not found.") from exc
+
+        assert updated.camera_calibration is not None
+        serve_store.sync_camera_calibration(session_id, updated.camera_calibration)
+        return JSONResponse(
+            {
+                "session": updated.model_dump(),
+                "wireframe": project_court_wireframe(updated.camera_calibration),
+                "quality": calibration_quality(updated.camera_calibration.reprojection_error_px),
+            }
+        )
+
     @app.post("/api/sessions/{session_id}/rerun")
     async def rerun_session_detection(
         session_id: str, request: Request, body: AnalyseRequest | None = None
@@ -666,6 +765,7 @@ def create_app(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail="Session or video not found.") from exc
 
+        _require_camera_calibrated(session)
         if session.status in {"queued", "scanning", "analysing"}:
             raise HTTPException(status_code=409, detail="Session analysis is already in progress.")
         ranges = _normalize_request_ranges(body.ranges if body else None, session.metadata.duration_s)
@@ -698,6 +798,7 @@ def create_app(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail="Session or video not found.") from exc
 
+        _require_camera_calibrated(session)
         dur = session.metadata.duration_s
         if body.start_time_s is not None and body.end_time_s is not None:
             start_s = max(0.0, min(dur - 0.5, body.start_time_s))
@@ -719,6 +820,7 @@ def create_app(
                 session.metadata,
                 sdir,
                 session_mode=session.session_mode,
+                camera_cal=session.camera_calibration,
             )
         store.save_play_ball_cache(session_id, play.play_id, raw_balls)
 
@@ -853,13 +955,35 @@ def create_app(
         )
 
     def _serve_payload(session: ServeSession, server_filter: str | None = None) -> dict:
+        cam_cal: CameraCalibration | None = None
+        wireframe: dict | None = None
+        if session.video_session_id:
+            try:
+                video_sess = store.load_session(session.video_session_id)
+                if video_sess.camera_calibration is not None and video_sess.camera_calibration.is_calibrated:
+                    cam_cal = video_sess.camera_calibration
+                    wireframe = project_court_wireframe(cam_cal)
+            except (FileNotFoundError, ValueError):
+                pass
         return {
             "session": session.model_dump(),
             "summary": compute_distribution_summary(session.serves, server_filter=server_filter).model_dump(),
             "receive_summary": compute_receive_summary(
                 session.serves, server_filter=server_filter, session_mode=session.session_mode
             ).model_dump(),
+            "camera_calibration": cam_cal.model_dump() if cam_cal is not None else None,
+            "wireframe": wireframe,
         }
+
+    def _sync_serve_from_video_session(serve_sess: ServeSession, video_sess: AnalysisSession) -> ServeSession:
+        cam_cal = video_sess.camera_calibration
+        if cam_cal is not None and cam_cal.is_calibrated:
+            serve_sess.court_calibration = court_calibration_from_camera(cam_cal)
+            serve_store.save_session(serve_sess)
+        elif serve_sess.court_calibration is not None and serve_sess.court_calibration.method == "camera_3d":
+            serve_sess.court_calibration = None
+            serve_store.save_session(serve_sess)
+        return serve_sess
 
     async def _run_serve_auto_detect(
         serve_session_id: str, server_name: str, ranges: list[tuple[float, float]] | None = None
@@ -914,11 +1038,12 @@ def create_app(
     async def create_serve_session(request: Request, body: CreateServeSessionRequest) -> JSONResponse:
         _require_csrf(request)
         try:
-            if body.video_session_id is not None:
-                store.load_session(body.video_session_id)
+            video_sess = store.load_session(body.video_session_id) if body.video_session_id is not None else None
             sess = serve_store.create_session(
                 name=body.name, video_session_id=body.video_session_id, session_mode=body.session_mode
             )
+            if video_sess is not None:
+                sess = _sync_serve_from_video_session(sess, video_sess)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
@@ -953,12 +1078,22 @@ def create_app(
                 "session_mode": body.session_mode,
                 "passers_roster": body.passers_roster,
             }
+            video_sess: AnalysisSession | None = None
             if body.clear_video_session:
                 kwargs["video_session_id"] = None
             elif body.video_session_id is not None:
-                store.load_session(body.video_session_id)
+                video_sess = store.load_session(body.video_session_id)
                 kwargs["video_session_id"] = body.video_session_id
             sess = serve_store.update_session(serve_session_id, **kwargs)
+            if video_sess is not None:
+                sess = _sync_serve_from_video_session(sess, video_sess)
+            elif (
+                body.clear_video_session
+                and sess.court_calibration is not None
+                and sess.court_calibration.method == "camera_3d"
+            ):
+                sess.court_calibration = None
+                serve_store.save_session(sess)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except FileNotFoundError as exc:
@@ -1047,10 +1182,23 @@ def create_app(
                 )
             if not sess.video_session_id:
                 raise ValueError("Link a video session before running serve auto-detection.")
-            if sess.court_calibration is None or not sess.court_calibration.is_calibrated:
-                raise ValueError("Calibrate the court (via Net or 4-Corner Floor) before auto-detection.")
+            video_sess = store.load_session(sess.video_session_id)
+            has_video_cam_cal = (
+                video_sess.camera_calibration is not None and video_sess.camera_calibration.is_calibrated
+            )
+            has_legacy_court_cal = (
+                sess.court_calibration is not None and sess.court_calibration.is_calibrated
+            )
+            if not has_video_cam_cal and not has_legacy_court_cal:
+                raise ValueError("Calibrate the camera before running serve auto-detection.")
             store.resolve_web_video_path(sess.video_session_id)
-            video_duration_s = store.load_session(sess.video_session_id).metadata.duration_s
+            if has_video_cam_cal and (
+                sess.court_calibration is None or sess.court_calibration.method == "camera_3d"
+            ):
+                assert video_sess.camera_calibration is not None
+                sess.court_calibration = court_calibration_from_camera(video_sess.camera_calibration)
+                serve_store.save_session(sess)
+            video_duration_s = video_sess.metadata.duration_s
         except HTTPException:
             raise
         except ValueError as exc:

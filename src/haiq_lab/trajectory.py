@@ -8,8 +8,8 @@ import random
 import numpy as np
 from scipy.optimize import least_squares
 
-from vball_analyser.calibration import height_above_tape, net_span_px, tape_y_at
-from vball_analyser.models import BallDetection, NetCalibration, Point2D, SetTrajectory
+from haiq_lab.calibration import height_above_tape, net_span_px, tape_y_at
+from haiq_lab.models import BallDetection, CameraCalibration, NetCalibration, Point2D, SetTrajectory
 
 _MIN_GRAVITY_PX_S2 = 120.0
 _MAX_GRAVITY_PX_S2 = 5000.0
@@ -124,12 +124,28 @@ def _peak_of_parabola(params: tuple[float, float, float, float, float, float], t
     return t_apex, px, py
 
 
+def _ends_at_contact(
+    params: tuple[float, float, float, float, float, float],
+    last_frame: int,
+    fps: float,
+    candidate_contact_frames: list[tuple[int, Point2D]] | None,
+) -> bool:
+    for cand_f, cand_pt in candidate_contact_frames or []:
+        if abs(cand_f - last_frame) <= 3:
+            px, py = _eval_parabola(params, cand_f / fps)
+            if math.hypot(cand_pt.x - px, cand_pt.y - py) < 60.0:
+                return True
+    return False
+
+
 def fit_setting_path(
     detections: list[BallDetection],
     calibration: NetCalibration,
     fps: float,
     frame_height: int,
     candidate_contact_frames: list[tuple[int, Point2D]] | None = None,
+    camera_cal: CameraCalibration | None = None,
+    setter_touches: list[tuple[int, Point2D]] | None = None,
 ) -> SetTrajectory | None:
     """Fit a physical gravity-constrained setting arc and truncate at hitter contact."""
     if fps <= 0:
@@ -247,6 +263,10 @@ def fit_setting_path(
         distinct_count = _count_distinct_positions(inliers)
         if distinct_count < 4:
             continue
+        if sum(1 for d in inliers if d.timestamp_s > t_apex + 0.5 / fps) < 2 and not _ends_at_contact(
+            params, inliers[-1].frame_idx, fps, candidate_contact_frames
+        ):
+            continue
 
         # Strongly prefer arcs whose descending branch ends at a jumping attacker's hand
         contact_bonus = 0.0
@@ -266,7 +286,18 @@ def fit_setting_path(
                             best_cand_score = c_score
             contact_bonus = best_cand_score
 
-        score = distinct_count * 10.0 + span_s * 3.0 + contact_bonus
+        setter_bonus = 0.0
+        if setter_touches:
+            first_f = inliers[0].frame_idx
+            tol_f = max(3, int(round(0.2 * fps)))
+            for touch_f, touch_pt in setter_touches:
+                if abs(touch_f - first_f) <= tol_f:
+                    px, py = _eval_parabola(params, touch_f / fps)
+                    dist = math.hypot(touch_pt.x - px, touch_pt.y - py)
+                    if dist < 60.0:
+                        setter_bonus = max(setter_bonus, 200.0 - 2.0 * dist)
+
+        score = distinct_count * 10.0 + span_s * 3.0 + contact_bonus + setter_bonus
         if score > best_score:
             best_score = score
             best_inliers = inliers
@@ -390,7 +421,9 @@ def fit_setting_path(
     contact_time_s = round(contact_frame / fps, 4)
     t_peak, peak_x, peak_y = _peak_of_parabola(refined, release_time_s, contact_time_s)
     peak_frame = max(release_frame, min(contact_frame, int(round(t_peak * fps))))
-    peak_height_px, peak_height_cm = height_above_tape(calibration, peak_x, peak_y)
+    peak_height_px, peak_height_cm = height_above_tape(
+        calibration, peak_x, peak_y, camera_cal=camera_cal
+    )
 
     # Build smooth frame-by-frame arc points evaluated on the refined physical parabola
     inlier_map = {d.frame_idx: d for d in final_inliers}

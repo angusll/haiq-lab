@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from vball_analyser.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
-from vball_analyser.serve_storage import ServeSessionStore
+from haiq_lab.models import CourtCalibration, PasserPosition, Point2D, ServeEvent
+from haiq_lab.serve_storage import ServeSessionStore
 
 
 def test_serve_store_crud_and_snapshot_isolation(tmp_path: Path) -> None:
@@ -360,3 +360,46 @@ def test_slot_label_inference_manual_override_and_formation_update(tmp_path: Pat
 
     reloaded = store.load_session(sid)
     assert reloaded.serves[1].slot_label == "Right"
+
+
+def test_sync_camera_calibration_updates_linked_serve_sessions(tmp_path: Path) -> None:
+    import numpy as np
+
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point, solve_camera_calibration
+    from haiq_lab.models import CalibrationLandmark
+
+    width, height, f_px = 1920, 1080, 1400.0
+    c_w = np.array([4.5, -13.0, 2.2], dtype=np.float64)
+    target = np.array([4.5, 0.0, 1.2], dtype=np.float64)
+    fwd = target - c_w
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    r_mat = np.vstack([right, down, fwd])
+    t_vec = -r_mat @ c_w
+    k_mat = np.array([[f_px, 0.0, width / 2.0], [0.0, f_px, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    landmarks = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, net_height_m=2.43)
+        p_cam = r_mat @ np.array([xm, -ym, zm], dtype=np.float64) + t_vec
+        uv = k_mat @ (p_cam / p_cam[2])
+        landmarks.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+
+    cam_cal = solve_camera_calibration(landmarks, image_width=width, image_height=height, net_height_m=2.43)
+
+    serve_store = ServeSessionStore(tmp_path / "serve_sessions")
+    linked = serve_store.create_session("Linked Practice", video_session_id="vid_sess_123")
+    unlinked = serve_store.create_session("Unlinked Practice", video_session_id=None)
+
+    synced_count = serve_store.sync_camera_calibration("vid_sess_123", cam_cal)
+    assert synced_count == 1
+
+    reloaded_linked = serve_store.load_session(linked.serve_session_id)
+    reloaded_unlinked = serve_store.load_session(unlinked.serve_session_id)
+
+    assert reloaded_linked.court_calibration is not None
+    assert reloaded_linked.court_calibration.method == "camera_3d"
+    assert reloaded_linked.court_calibration.is_calibrated is True
+    assert reloaded_unlinked.court_calibration is None
