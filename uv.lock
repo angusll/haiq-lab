@@ -2,16 +2,26 @@ version = 1
 revision = 3
 requires-python = "==3.12.*"
 resolution-markers = [
-    "platform_machine == 'ARM64' and sys_platform == 'win32'",
-    "platform_machine == 'aarch64' and sys_platform == 'win32'",
-    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32'",
-    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
-    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "platform_machine == 'x86_64' and sys_platform == 'linux'",
-    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "platform_machine != 's390x' and sys_platform == 'darwin'",
-    "platform_machine == 's390x' and sys_platform == 'darwin'",
+    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')",
+    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
 ]
+conflicts = [[
+    { package = "vball-analyser", extra = "cpu" },
+    { package = "vball-analyser", extra = "tensorrt" },
+]]
 
 [[package]]
 name = "annotated-doc"
@@ -180,11 +190,13 @@ name = "cuda-bindings"
 version = "13.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "sys_platform != 'darwin' and sys_platform != 'win32'" },
+    { name = "cuda-pathfinder", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b9/a6/13d14600381bdbfe55dfc35564e4bf4a208f169ee9f6cbeb356564268aff/cuda_bindings-13.5.0-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:40eadfad6ae1554f8c1aa456620a85a49a275fc902f2c6dd93ee8c488b2c5e9f", size = 7354398, upload-time = "2026-11-05T12:06:03.542Z" },
     { url = "https://files.pythonhosted.org/packages/27/68/14bf44f386672b03fcc0799be8d18df3e1c45847ee23b95721f6022abbaf/cuda_bindings-13.5.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a46a8cc84112d769d0f57bf3ae3fedc115cf09348f14da85a1a8200968b6f262", size = 8378158, upload-time = "2026-11-05T12:06:05.253Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/ea/87bd4fa1e1e70d3895b4e46606902fa7974111a81002dbd0418b68fb5b74/cuda_bindings-13.5.0-cp312-cp312-win_amd64.whl", hash = "sha256:2e8d562f928fe0bb254b1ade02133f9f6bc5e395efd2f1fbdb8533d64bf16e1f", size = 8423332, upload-time = "2026-11-05T12:06:07.32Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/b5/caabd4780b999bc7c8ae70c76eae6eed07ad966abfa7a0fb1e7af708e8b6/cuda_bindings-13.5.0-cp312-cp312-win_arm64.whl", hash = "sha256:64d9c337209736eadc807a36925f11528a4815fed9869df77f259bc9341bc1e1", size = 7302369, upload-time = "2026-11-05T12:06:09.65Z" },
 ]
 
 [[package]]
@@ -205,40 +217,40 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cufft", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cufile", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cusolver", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 
 [[package]]
@@ -246,8 +258,8 @@ name = "cupy-cuda12x"
 version = "14.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux') or (platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')" },
-    { name = "numpy", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux') or (platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')" },
+    { name = "cuda-pathfinder", marker = "(platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32') or (platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')" },
+    { name = "numpy", marker = "(platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32') or (platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d3/8c/5fe3f6719c2d4560c79c62ef6d9b7d6c34d145879ddc0c1a41f8153ad0a6/cupy_cuda12x-14.2.0-cp312-cp312-manylinux2014_aarch64.whl", hash = "sha256:b74340aa7271f0f081f77e2e5107bac75af19b86df29213db7ada90e14428efe", size = 147490427, upload-time = "2026-08-20T02:40:00.196Z" },
@@ -264,7 +276,10 @@ dependencies = [
     { name = "numpy", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 wheels = [
+    { url = "https://files.pythonhosted.org/packages/dd/c8/68e07ff959f6a9f93169e37a64a4c24223487102b8625191e4a566cab465/cupy_cuda13x-14.2.0-cp312-cp312-manylinux2014_aarch64.whl", hash = "sha256:0a9b6538079c5151dcd99cf44b94cc3f1242315b7de0498b4619cef9b2a7c2c8", size = 73382974, upload-time = "2026-08-20T02:41:13.648Z" },
     { url = "https://files.pythonhosted.org/packages/7e/bf/c4c25e97552320451afdcd459d4b6e0b715459594e998b23051c06db64c3/cupy_cuda13x-14.2.0-cp312-cp312-manylinux2014_x86_64.whl", hash = "sha256:9aafadbe29db3d4285026044aafeb28f2a3de4bd0df70718ec6892b7d27a4ded", size = 69439247, upload-time = "2026-08-20T02:41:17.375Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/88/0a4d2d075485c4a82bfcd4725300ff87d17de36dce27b36f720d286f0f70/cupy_cuda13x-14.2.0-cp312-cp312-win_amd64.whl", hash = "sha256:9e8bc8a7693c5c212cd1450d728f47e1f05aa07ae003de30415893d0daf7d243", size = 35986921, upload-time = "2026-08-20T02:41:20.253Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/ab/8a756f553397b8509906d4a1d8083d92d3d21cbde115504e7a5db97de61f/cupy_cuda13x-14.2.0-cp312-cp312-win_arm64.whl", hash = "sha256:0dae6d788752c987c1cd87adb903640620820feb895339e8bc51a01fba0fb804", size = 35049803, upload-time = "2026-09-01T06:41:43.442Z" },
 ]
 
 [[package]]
@@ -679,11 +694,12 @@ name = "nvidia-cublas"
 version = "13.4.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-nvrtc", marker = "sys_platform != 'darwin' and sys_platform != 'win32'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d0/a0/5cd9d4b08a8320f7ca150ee0d66c97e98092922e338336cb4b62da7500c3/nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:4eb1472bf92b741e7cf24da7978dde251b58ddec2092d9f6a04f3623eb4e9a15", size = 513048232, upload-time = "2026-07-16T09:45:07.751Z" },
     { url = "https://files.pythonhosted.org/packages/e1/97/d483a41da34df5c88727c57319576967f6d7befba5028d70928d2999635e/nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:a5917cb642cfb07f4a0231ee16aec7e2e0357d8cb8b1b78a0c9c68dba3e6afc7", size = 404870805, upload-time = "2026-07-16T09:46:05.62Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/0f/8982a363ab246d22876f3eb8baccce81f0da6304d39f86d63b67389c5457/nvidia_cublas-13.4.1.3-py3-none-win_amd64.whl", hash = "sha256:7e7f780caf07bde7b36b0d25bdad29e8ccbacfc4b75066907bdb601af1e6d4aa", size = 388920654, upload-time = "2026-07-16T10:05:36.737Z" },
 ]
 
 [[package]]
@@ -693,6 +709,8 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/81/dc/9a056ef9bd05c55ddaed3afce160702e4ce8303b9ec1b38066044c18dcd2/nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:6f30b8076b3e69951c459c94ae190bde51924b320076ebaec376d36848b4c76e", size = 4113650, upload-time = "2026-11-04T23:21:46.803Z" },
     { url = "https://files.pythonhosted.org/packages/a7/7e/4aa67cca14e0558b5a151a692f5ffe609930cdfc20d16c7a584de68424d4/nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:d5230098fa2df5021e1a00c0c4eee41797671a91119d31e892463e5ccf3ee326", size = 4113651, upload-time = "2026-11-04T23:21:54.262Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/36/cda28cc973cc31c710d83256cc5b225922a04e3a361fa1a19c166206f805/nvidia_cuda_cccl-13.3.5.0.6-py3-none-win_amd64.whl", hash = "sha256:6e1f96b71d582171cebd9ae1d7ffbfc726e112a0a41aef77b9ead500aad7e0a2", size = 4113630, upload-time = "2026-11-04T23:34:33.947Z" },
+    { url = "https://files.pythonhosted.org/packages/05/97/d71b6887711e37f19fbb22b624f412fcf226188b194cc1df5c48d6c61f2d/nvidia_cuda_cccl-13.3.5.0.6-py3-none-win_arm64.whl", hash = "sha256:a729999ca75633c6e2c7f48804fa982e00d75e5416284d010fadf82646c1d854", size = 4120910, upload-time = "2026-11-04T23:39:29.265Z" },
 ]
 
 [[package]]
@@ -702,6 +720,7 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e1/ab/52414925ea803a5f86b994ae97d951e5943ed27a6f1da4a5c4ac09e308af/nvidia_cuda_cupti-13.2.86-py3-none-manylinux_2_25_aarch64.whl", hash = "sha256:d9a5c133f73fcb9013f3ada0da6fb54d4117618d81f3f5a0419417ea6ee829d4", size = 11760263, upload-time = "2026-07-16T09:35:34.643Z" },
     { url = "https://files.pythonhosted.org/packages/b4/76/a10d9fb5d9a0e46d5f95e5520bd1b2d8ad22a9c0a09d2f8c20c5ee842a96/nvidia_cuda_cupti-13.2.86-py3-none-manylinux_2_25_x86_64.whl", hash = "sha256:8fa29f15dd8336181f961764d9d95236fc6b931dd0c8fcf8cd70aab0c310b586", size = 11988600, upload-time = "2026-07-16T09:36:06.061Z" },
+    { url = "https://files.pythonhosted.org/packages/fd/7a/7dadeb6faa141c07e608d9ed1dcb355c97b11b42f61106e41937e10da643/nvidia_cuda_cupti-13.2.86-py3-none-win_amd64.whl", hash = "sha256:10837e2910753a7726c0243aa113e2bd65c0edee6f6f3e097db1757a8eac2c9e", size = 8175943, upload-time = "2026-07-16T10:00:42.314Z" },
 ]
 
 [[package]]
@@ -711,6 +730,7 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1e/39/c58835ec8392a91b8d7bad83760eafc3085f64788b722ec2b44a27b3ca3e/nvidia_cuda_nvrtc-13.2.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl", hash = "sha256:8111c5130e967b78222ea2124145f8efe9ce201b752b2579a2513100a53be1c5", size = 47018468, upload-time = "2026-07-16T09:40:35.085Z" },
     { url = "https://files.pythonhosted.org/packages/13/95/029e91026e1d378cba9fb2cdb62394bb15d06de7586bab73d76397df6b7f/nvidia_cuda_nvrtc-13.2.86-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1e5d7b411a2eb83f5c71c98d58133a763fc9fa86a4241ee320c5c4782d9ad1fd", size = 44755454, upload-time = "2026-07-16T09:39:59.909Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/4e/2a19f2aa79ffc822c0d2be7c161fcac5a8b43aebd554c79ff982bb44071e/nvidia_cuda_nvrtc-13.2.86-py3-none-win_amd64.whl", hash = "sha256:bf070582c2d8b03f681cea8d34a9de900d808607deb813a826ecb3a585606f9a", size = 40818138, upload-time = "2026-07-16T10:02:27.876Z" },
 ]
 
 [[package]]
@@ -720,6 +740,7 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/89/d4/fa981071e3d9f29158ca16c69ee617831cd6df4dd47024149c16eec717f8/nvidia_cuda_runtime-13.2.86-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:37844957894bfdecf90243568d21a2cb251b66106915b71459a23c8e6ef2da69", size = 2341433, upload-time = "2026-07-16T09:33:00.116Z" },
     { url = "https://files.pythonhosted.org/packages/70/c6/8f8c5e893d183082ea78f973aebc7ebc845ee219d68bddac73b0f62490fe/nvidia_cuda_runtime-13.2.86-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:3498247680dfddce31bad102af7e3e26fc795342a3cac64722bb0fa95e7f60f0", size = 2323576, upload-time = "2026-07-16T09:33:28.652Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/7f/0849696e8ea074fd6c30864a235ab232683c71cb8e6a88186d48fc62120f/nvidia_cuda_runtime-13.2.86-py3-none-win_amd64.whl", hash = "sha256:b26f5dd86e67f0eb404ae679185e1c49fe546fa9a47b32dee31312f65ccfe764", size = 3154679, upload-time = "2026-07-16T10:00:09.778Z" },
 ]
 
 [[package]]
@@ -727,11 +748,12 @@ name = "nvidia-cudnn-cu13"
 version = "9.26.0.51"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "sys_platform != 'darwin' and sys_platform != 'win32'" },
+    { name = "nvidia-cublas", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c5/1c/01e1dd3dec6ffe0baaff7e722b8946d867353d05a01301f128f1730fde0b/nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8e5b4f5eccff721416f70ecf4353172fc4d5cdd8ca869fe6f983a4a5b0147b20", size = 595329497, upload-time = "2026-09-10T16:45:39.945Z" },
     { url = "https://files.pythonhosted.org/packages/ac/1b/ea72dd62f26ce3e0a7870b85148b75a5987507629b712deebeb87f7cce9a/nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:9c976d539786698c71d6bcdbe2053b7485fae062ff7e1215d2f2ff67b1a2149a", size = 519150073, upload-time = "2026-09-10T16:47:58.332Z" },
+    { url = "https://files.pythonhosted.org/packages/d6/1f/9c5d7ed254d7040192b4bb4eef669ba3ed66a3c4576c50f7d2385b255c8e/nvidia_cudnn_cu13-9.26.0.51-py3-none-win_amd64.whl", hash = "sha256:8e37a83d7dd7c2663afcae38b1c95c5e9e7c9754f313800da95ca81439fa37f9", size = 419603885, upload-time = "2026-09-10T16:51:07.436Z" },
 ]
 
 [[package]]
@@ -739,11 +761,12 @@ name = "nvidia-cufft"
 version = "12.2.0.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/8d/f650e6d527f9d22b5ded906c000eaebb037721c06d4ecd906df62f300979/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ed438568ae1088ba2c25789d10205d4104b8b140b7bd942e39a787947a0fb74", size = 218244742, upload-time = "2026-07-16T09:47:08.76Z" },
     { url = "https://files.pythonhosted.org/packages/41/28/868ed0c6ade5e6a75b25166b3cf191f4a2ff58ad618c1e40befb776c97c5/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:34da27fadf3979b0b042c43823f0530be8408b86df31ee0108e1ca0b621d4ef6", size = 218258101, upload-time = "2026-07-16T09:47:50.978Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/48/4a943a66093ec0e9e077bf584462d35d9feed297a76078a78582841985f2/nvidia_cufft-12.2.0.57-py3-none-win_amd64.whl", hash = "sha256:89b78b2b60d6ca1fb7dab7d1a4af135d69d586d18a216ca84e51db5901cd41d0", size = 217463602, upload-time = "2026-07-16T10:06:13.575Z" },
 ]
 
 [[package]]
@@ -760,13 +783,14 @@ name = "nvidia-cusolver"
 version = "12.2.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/df/9e6b603f1d64040ce3e076e9bce1b78e2d588d0aabc9783f351cecd861ab/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8be097fca28de6be0990ab216ee9b804dd51077e1d1d83acf6c9850650bdc64d", size = 250383075, upload-time = "2026-07-16T09:50:16.355Z" },
     { url = "https://files.pythonhosted.org/packages/e4/a4/90f7ade9992190788658c3c285f196fdb9bcc3a5bb93a325c245121d22fd/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_x86_64.whl", hash = "sha256:fab5778f6769947389a1a6abc07e635576825a08c0ffc68c3ae7f1392c794b42", size = 227913465, upload-time = "2026-07-16T09:50:56.976Z" },
+    { url = "https://files.pythonhosted.org/packages/02/12/c5c52523ec7970b193837b79f4b892122c24dc5ee5a6b1fae26dae1a31ca/nvidia_cusolver-12.2.0.11-py3-none-win_amd64.whl", hash = "sha256:364511c9974ef1fcde2ca197caebfe0994ece2cb33bc27117eeb88b8cee5c46d", size = 217690140, upload-time = "2026-07-16T10:07:33.457Z" },
 ]
 
 [[package]]
@@ -774,11 +798,12 @@ name = "nvidia-cusparse"
 version = "12.7.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/35/abbd278fb6d039fcfb5175efa10a21007a11878bec59920d84854b47d766/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:597eff2cd83e3ab1d1e3a0dce9c9c879d77cf64ec2659bfdb5af6a5d02e7aaa9", size = 169043093, upload-time = "2026-07-16T09:51:37.058Z" },
     { url = "https://files.pythonhosted.org/packages/bc/46/3a9700cc13f30c9279af9a862363535c814fa27597199b21fd93cad66237/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:25907c75e4db1581685f06f61cc6cdecc04611765516a52373e0a18ebd69fa00", size = 150999307, upload-time = "2026-07-16T09:52:17.727Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/28/355676e73dd07d1a41cc33904a8b4fbb22b6fe97662e5ec47c535fe7e9e3/nvidia_cusparse-12.7.10.12-py3-none-win_amd64.whl", hash = "sha256:6b1e82056a0865c5b4f5da6adbebb15244e9a2b8aeea0838a9cf725e16523c53", size = 149276551, upload-time = "2026-07-16T10:08:16.871Z" },
 ]
 
 [[package]]
@@ -788,6 +813,7 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/46/e1/cdc1797eadf82d3a9a575a19b33fdc871a97edbec42c00b5b5e914f4aff4/nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_aarch64.whl", hash = "sha256:4dca476c50bf4780d46cd0bfbd82e2bc10a08e4fef7950917ce8d7578d22a23f", size = 221051344, upload-time = "2025-09-05T18:49:51.289Z" },
     { url = "https://files.pythonhosted.org/packages/34/7d/2661f2fb3ac4302f3a246f5fc030213ac60c1fe0bce84f9783dbd831dbb7/nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_x86_64.whl", hash = "sha256:786ce87568c303fadb5afcc7102d454cd3040d75f6f8626f5db460d1871f4dd0", size = 170148586, upload-time = "2025-09-05T18:50:50.248Z" },
+    { url = "https://files.pythonhosted.org/packages/31/83/f3647ce26916c94a6ca4ff1810623e2c405cff2dea6e78d29516b2514df9/nvidia_cusparselt_cu13-0.8.1-py3-none-win_amd64.whl", hash = "sha256:dccbd362f91a7b9024d1f55ee9f548ac065027ff15d8c8b0db889ab3a8f31215", size = 156885108, upload-time = "2025-09-05T18:51:35.958Z" },
 ]
 
 [[package]]
@@ -817,7 +843,7 @@ dependencies = [
     { name = "safetensors" },
     { name = "scipy" },
     { name = "setuptools" },
-    { name = "torch" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" } },
     { name = "tqdm" },
 ]
 wheels = [
@@ -831,15 +857,15 @@ onnx = [
     { name = "cupy-cuda13x", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "lief" },
     { name = "ml-dtypes" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'win32'" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "onnx-graphsurgeon" },
     { name = "onnxconverter-common" },
     { name = "onnxruntime", marker = "platform_machine == 'aarch64' or (platform_machine == 'ARM64' and sys_platform == 'win32') or sys_platform == 'darwin'" },
     { name = "onnxruntime-ep-nv-tensorrt-rtx-cu13", marker = "platform_machine == 'ARM64' and sys_platform == 'win32'" },
-    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
-    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')" },
-    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'AMD64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "onnxscript" },
     { name = "onnxslim" },
     { name = "polygraphy" },
@@ -861,6 +887,8 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/cc/1f/2321702b8d60b4b4dd18b957f61612dbac9cb1c07e940cf6582106b7c8b8/nvidia_nvjitlink-13.5.37-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl", hash = "sha256:280d7cb9649704145f074b8dbde500de04ce02d0872e066e20a83c17bcaa93eb", size = 46642491, upload-time = "2026-11-04T23:33:31.696Z" },
     { url = "https://files.pythonhosted.org/packages/24/15/dd228f798cd01d7aeaf19d872b2b20f9aeafc1a7d8b6bfaa878b30b8d6f7/nvidia_nvjitlink-13.5.37-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:893f6f9a55b2720ed94913b5ba3332e972da8c78dfa2863d0244403dbd528ffc", size = 45253761, upload-time = "2026-11-04T23:33:22.854Z" },
+    { url = "https://files.pythonhosted.org/packages/a7/53/c43398492e8374880d5e01c23c4dac33ba0c3bd03515d6ecc574254c0967/nvidia_nvjitlink-13.5.37-py3-none-win_amd64.whl", hash = "sha256:4465d4e8f2212118220b580c82523c5654f93a62906bd51d29d79bdfc12376c1", size = 41467665, upload-time = "2026-11-04T23:38:44.689Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/4a/1ff9ab7d0c961a1b5539f8291c881bea82adbbf8ba40a9e81f9c9b3a8d5d/nvidia_nvjitlink-13.5.37-py3-none-win_arm64.whl", hash = "sha256:eb30348ae64c525180a280025dd12a089c3e2e1dc4e19cdd58f68c6edc622404", size = 38552904, upload-time = "2026-11-04T23:43:27.658Z" },
 ]
 
 [[package]]
@@ -868,7 +896,7 @@ name = "nvidia-nvshmem-cu13"
 version = "3.7.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-cccl", marker = "sys_platform != 'darwin' and sys_platform != 'win32'" },
+    { name = "nvidia-cuda-cccl", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/81/11/1767ef120299972822a43aceffbc81ac813aad2089d817e36e4e12aa4c9c/nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:0e748308b9e0a8a8d81859353f3e6c98fbe85a85f652a915a2ba60149a0bd124", size = 135174619, upload-time = "2026-07-17T19:24:15.404Z" },
@@ -882,6 +910,7 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/ee/16bde09927e7ffacd50b117cd7d1dc764d145f03249fc41fdf6dfba3301f/nvidia_nvtx-13.2.86-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:968ce72baee2a01791c7d3254000eac81f24677b0b91c62d21b449a1f309c245", size = 153463, upload-time = "2026-07-16T09:41:23.242Z" },
     { url = "https://files.pythonhosted.org/packages/52/5f/74e2d29240de30a971d59ca20f4a3c4f2720cd49752809eeb4177d385c2c/nvidia_nvtx-13.2.86-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1c6ae1be92fba569dd271f7b9b3056f99f5642726dc6c53d1b93ae4110c398fb", size = 154292, upload-time = "2026-07-16T09:40:53.791Z" },
+    { url = "https://files.pythonhosted.org/packages/df/b3/00239b7a93d2f44dabce1c2b5579d275e83678d6699727ec43de427523ac/nvidia_nvtx-13.2.86-py3-none-win_amd64.whl", hash = "sha256:7f3f430a87bb1e2db3371832d21a5c1efcf77bef7cacfd772fd71649e121cd58", size = 142533, upload-time = "2026-07-16T10:03:02.777Z" },
 ]
 
 [[package]]
@@ -919,6 +948,9 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/7d/ae/cb644ec84c25e63575d9d8790fdcc5d1a11d67d3f62f872edb35fa38d158/onnx-1.21.0-cp312-abi3-macosx_12_0_universal2.whl", hash = "sha256:fc2635400fe39ff37ebc4e75342cc54450eadadf39c540ff132c319bf4960095", size = 17965930, upload-time = "2026-03-27T21:32:48.089Z" },
     { url = "https://files.pythonhosted.org/packages/6f/b6/eeb5903586645ef8a49b4b7892580438741acc3df91d7a5bd0f3a59ea9cb/onnx-1.21.0-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:9003d5206c01fa2ff4b46311566865d8e493e1a6998d4009ec6de39843f1b59b", size = 17531344, upload-time = "2026-03-27T21:32:50.837Z" },
     { url = "https://files.pythonhosted.org/packages/a7/00/4823f06357892d1e60d6f34e7299d2ba4ed2108c487cc394f7ce85a3ff14/onnx-1.21.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a9261bd580fb8548c9c37b3c6750387eb8f21ea43c63880d37b2c622e1684285", size = 17613697, upload-time = "2026-03-27T21:32:54.222Z" },
+    { url = "https://files.pythonhosted.org/packages/23/1d/391f3c567ae068c8ac4f1d1316bae97c9eb45e702f05975fe0e17ad441f0/onnx-1.21.0-cp312-abi3-win32.whl", hash = "sha256:9ea4e824964082811938a9250451d89c4ec474fe42dd36c038bfa5df31993d1e", size = 16287200, upload-time = "2026-03-27T21:32:57.277Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/a6/5eefbe5b40ea96de95a766bd2e0e751f35bdea2d4b951991ec9afaa69531/onnx-1.21.0-cp312-abi3-win_amd64.whl", hash = "sha256:458d91948ad9a7729a347550553b49ab6939f9af2cddf334e2116e45467dc61f", size = 16441045, upload-time = "2026-03-27T21:33:00.081Z" },
+    { url = "https://files.pythonhosted.org/packages/63/c4/0ed8dc037a39113d2a4d66e0005e07751c299c46b993f1ad5c2c35664c20/onnx-1.21.0-cp312-abi3-win_arm64.whl", hash = "sha256:ca14bc4842fccc3187eb538f07eabeb25a779b39388b006db4356c07403a7bbb", size = 16403134, upload-time = "2026-03-27T21:33:03.987Z" },
 ]
 
 [[package]]
@@ -938,6 +970,9 @@ dependencies = [
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/3f/62/bc2dfadb63ecf04cb2d65a6b17751863039d36c65de51d6a3128ab35f1e7/onnx-1.23.2.tar.gz", hash = "sha256:008cb0467b2bbee41448acc7da8b6f4e704624cb0d327a2d5adafc7ce19bc5b8", size = 6023090, upload-time = "2026-10-06T04:25:58.681Z" }
 wheels = [
+    { url = "https://files.pythonhosted.org/packages/d7/d9/967d6f6838ad60964de912a5e7d01915282899b254460705d952f5d14c1a/onnx-1.23.2-cp312-abi3-macosx_13_0_universal2.whl", hash = "sha256:1b8680ce1e6a9a4736374a9dce4de14ea8ee05e0dccf0784a78a6e5646bdc1f6", size = 9725612, upload-time = "2026-10-06T04:25:34.299Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/50/2e156ef2cae1c9f4ff01a41dffa43fc1eb7b969755055436bf6df1805d54/onnx-1.23.2-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:a203efdbaabbbe8f25e854e2b2921382d6fcf4c67895656f939044b0632974e8", size = 8640515, upload-time = "2026-10-06T04:25:36.727Z" },
+    { url = "https://files.pythonhosted.org/packages/87/56/21509a657f9a73ab0ca307d325043f49ca6c4ff6bf79edeb9e159190d44d/onnx-1.23.2-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:7abf381d278f31ac62487fddedc9dd42da842dce94d5d43536836ee3efdf4a2b", size = 8881633, upload-time = "2026-10-06T04:25:38.868Z" },
     { url = "https://files.pythonhosted.org/packages/ec/ef/0a69093ffa0b999747b373c75d07182a812722a0e595d21f763a8d406260/onnx-1.23.2-cp312-abi3-pyemscripten_2026_0_wasm32.whl", hash = "sha256:e79e35e152d3095c6910ae81013bbc68679e32bfc0ca76f840968d4b6fdfb864", size = 7314844, upload-time = "2026-10-06T04:25:41.088Z" },
     { url = "https://files.pythonhosted.org/packages/97/a3/e4d4aedd0cc6820de416bb99623fc12b9a22a387d00596bb98505de9a805/onnx-1.23.2-cp312-abi3-win32.whl", hash = "sha256:b0b8dae0d33dd8606370bc264b0b1d6e64cfdf8b83d7c676fab8eff6b88ca409", size = 7736405, upload-time = "2026-10-06T04:25:42.893Z" },
     { url = "https://files.pythonhosted.org/packages/38/ce/102fd4a0b2a6d111a9c86745e084c4c68c0ee020eaa359a03a8d43e4646f/onnx-1.23.2-cp312-abi3-win_amd64.whl", hash = "sha256:9b382ba898a7c142a0801d03cf04ecabced96c1543c7b643a86f0928143802de", size = 7872489, upload-time = "2026-10-06T04:25:44.802Z" },
@@ -951,8 +986,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ml-dtypes" },
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'win32'" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/35/da/aae4506866bdd18612be95bdd95150714dc14c70ed9d83561b00bc7bd29f/onnx_graphsurgeon-0.6.1-py2.py3-none-any.whl", hash = "sha256:fabc53fc60909dd032cfd889016dd5d4139ab566af4a9039002818f552c73547", size = 59337, upload-time = "2026-04-08T19:29:29.678Z" },
@@ -965,8 +1000,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ml-dtypes" },
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'win32'" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "packaging" },
     { name = "sympy" },
     { name = "typing-extensions" },
@@ -982,8 +1017,8 @@ version = "1.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'win32'" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "packaging" },
     { name = "protobuf" },
 ]
@@ -1005,6 +1040,8 @@ dependencies = [
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/38/31db1b232b4ba960065a90c1506ad7a56995cd8482033184e97fadca17cc/onnxruntime-1.24.4-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:cad1c2b3f455c55678ab2a8caa51fb420c25e6e3cf10f4c23653cdabedc8de78", size = 17341875, upload-time = "2026-03-17T22:05:51.669Z" },
     { url = "https://files.pythonhosted.org/packages/aa/60/c4d1c8043eb42f8a9aa9e931c8c293d289c48ff463267130eca97d13357f/onnxruntime-1.24.4-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1a5c5a544b22f90859c88617ecb30e161ee3349fcc73878854f43d77f00558b5", size = 15172485, upload-time = "2026-03-17T22:03:32.182Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/ab/5b68110e0460d73fad814d5bd11c7b1ddcce5c37b10177eb264d6a36e331/onnxruntime-1.24.4-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0d640eb9f3782689b55cfa715094474cd5662f2f137be6a6f847a594b6e9705c", size = 17244912, upload-time = "2026-03-17T22:04:37.251Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/f4/6b89e297b93704345f0f3f8c62229bee323ef25682a3f9b4f89a39324950/onnxruntime-1.24.4-cp312-cp312-win_amd64.whl", hash = "sha256:535b29475ca42b593c45fbb2152fbf1cdf3f287315bf650e6a724a0a1d065cdb", size = 12596856, upload-time = "2026-03-17T22:05:41.224Z" },
     { url = "https://files.pythonhosted.org/packages/43/06/8b8ec6e9e6a474fcd5d772453f627ad4549dfe3ab8c0bf70af5afcde551b/onnxruntime-1.24.4-cp312-cp312-win_arm64.whl", hash = "sha256:e6214096e14b7b52e3bee1903dc12dc7ca09cb65e26664668a4620cc5e6f9a90", size = 12270275, upload-time = "2026-03-17T22:05:31.132Z" },
 ]
 
@@ -1013,6 +1050,9 @@ name = "onnxruntime-ep-nv-tensorrt-rtx-cu13"
 version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/68/093626a054300fa7f4f1a6d18b775d185034c6bb7fb056ac4f9d1e9b50d4/onnxruntime_ep_nv_tensorrt_rtx_cu13-0.4.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:68b8f7306b50cf76daf997b8be24ec3813498c15d48e0ddd211db14f2a9daa19", size = 143733764, upload-time = "2026-08-14T08:06:18.272Z" },
+    { url = "https://files.pythonhosted.org/packages/41/63/ef110d73730969957740d770b29c158ca79a9df32c65ee081b01f8b64124/onnxruntime_ep_nv_tensorrt_rtx_cu13-0.4.0-py3-none-manylinux_2_35_aarch64.whl", hash = "sha256:0ccf6a636f9f49d74e3e7e3b1b90287aa1c818db770b47fad6e8aa344f4290a5", size = 133235407, upload-time = "2026-08-19T05:04:41.271Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/7d/7dae1810328c4ddc611129b66fa11edd14c8c814ac1b206c3fac481541af/onnxruntime_ep_nv_tensorrt_rtx_cu13-0.4.0-py3-none-win_amd64.whl", hash = "sha256:8aa0db63e31384024409818789eaa8ad136f0e83681dda204b7e3d178df2ff69", size = 104947525, upload-time = "2026-08-12T11:10:45.329Z" },
     { url = "https://files.pythonhosted.org/packages/ea/da/7208fd4679431230e27811ce49572c37b81648e3b5db7d258a3cd65c733b/onnxruntime_ep_nv_tensorrt_rtx_cu13-0.4.0-py3-none-win_arm64.whl", hash = "sha256:be72baa379319b1df502758105d910531b15aa71545619758a00060339f78649", size = 96718908, upload-time = "2026-08-12T11:11:52.685Z" },
 ]
 
@@ -1032,6 +1072,7 @@ dependencies = [
     { name = "sympy", marker = "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32'" },
 ]
 wheels = [
+    { url = "https://files.pythonhosted.org/packages/b5/5c/3f9700ba277d52c121dd2cebc8a672fb60b53e888972fc6682b6692a766c/onnxruntime_gpu-1.22.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:86b064c8f6cbe6da03f51f46351237d985f8fd5eb907d3f9997ea91881131a13", size = 283199528, upload-time = "2025-05-09T19:39:54.489Z" },
     { url = "https://files.pythonhosted.org/packages/48/9e/f95af15627c8b9f866f2e372e467a9f1e14e7ebec224ed4b8e71ce970c81/onnxruntime_gpu-1.22.0-cp312-cp312-win_amd64.whl", hash = "sha256:89cfd71e1ba17a4668e8770e344f22cde64bfd70b2ad3d03b8a390d4414b5995", size = 214923964, upload-time = "2025-05-09T19:33:04.028Z" },
 ]
 
@@ -1052,6 +1093,7 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d0/2c/5b3fd4748cf7ed291eae541a37e426efc20ea04cb6e6a05768304ab0aa41/onnxruntime_gpu-1.24.4-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:eb0e38f0c1ef3b76ae0081c8e51eed20dd8925aa916f0fc6f9b8b17d05610e99", size = 252765531, upload-time = "2026-03-17T22:03:57.528Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/86/70cecfdab1e963cc7f8c11e72040dfcd5cff85b1de2de74deba9611e0059/onnxruntime_gpu-1.24.4-cp312-cp312-win_amd64.whl", hash = "sha256:da5c1e327d8e119a831be2790e69f93cf6daab9145ed0aca7577f412a620f709", size = 207197978, upload-time = "2026-03-17T21:58:38.43Z" },
 ]
 
 [[package]]
@@ -1069,6 +1111,8 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/9e/80/d96143329dbe925d434b016c890a5caa785fac8e14a1570e5d6818b63545/onnxruntime_gpu-1.30.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:6acc0f4b3d5ac5f2984432faa59dd8fcce6775f8b43a7140afa0f322c7a703b1", size = 246685715, upload-time = "2026-09-10T16:13:10.1Z" },
+    { url = "https://files.pythonhosted.org/packages/39/2b/97887b3f49ddad0d22b596a1e32a38a8e029cad81c6342da6d709cdc381c/onnxruntime_gpu-1.30.0-cp312-cp312-manylinux_2_34_aarch64.whl", hash = "sha256:12af352b24145b3480794fcf327d313a240550e772a07fb182390872c1a642fc", size = 205731632, upload-time = "2026-09-10T15:53:07.466Z" },
+    { url = "https://files.pythonhosted.org/packages/19/ef/e15db03ea1fce9bc60349add2604df8c39abac10d28d4eef27b621845139/onnxruntime_gpu-1.30.0-cp312-cp312-win_amd64.whl", hash = "sha256:882da66f936e1f560b155118c5953dc45268cd92893abb8d31a940f4d1effb36", size = 160478594, upload-time = "2026-09-10T15:56:21.443Z" },
 ]
 
 [[package]]
@@ -1089,7 +1133,9 @@ dependencies = [
     { name = "protobuf", marker = "platform_machine == 'aarch64' or (platform_machine == 'ARM64' and sys_platform == 'win32') or sys_platform == 'darwin'" },
 ]
 wheels = [
+    { url = "https://files.pythonhosted.org/packages/ce/8b/c48e90baf9b9389c4c709dae202938e03a01c7ffc792888bafcf60e9a6b6/onnxruntime_gpu-1.32.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:09637f3e38a1addc308dec5ef825a36eeb786e9615f45ec76aa29909df5cdd36", size = 251396935, upload-time = "2026-11-13T10:44:22.067Z" },
     { url = "https://files.pythonhosted.org/packages/23/ae/49cf240c83e71385e482b37bfdf592d3c5da5d4736d8d27b4b551f3ca9d9/onnxruntime_gpu-1.32.0-cp312-cp312-manylinux_2_34_aarch64.whl", hash = "sha256:44c135429a1a24a5b7fa417dc0164164c34aadc1c6c03273a5b918a1339530f2", size = 311905052, upload-time = "2026-11-13T10:22:38.69Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/3b/6ce3c2548db5f8f3e639373640fa7f7fcdbcbce7b754971c0b293ab105b5/onnxruntime_gpu-1.32.0-cp312-cp312-win_amd64.whl", hash = "sha256:d8bc5d7668872889d605c1e7253581e021db7dea41a142ad2ab78d6d96f3f289", size = 157765830, upload-time = "2026-11-13T10:08:52.526Z" },
 ]
 
 [[package]]
@@ -1099,8 +1145,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ml-dtypes" },
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'win32'" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "onnx-ir" },
     { name = "packaging" },
     { name = "typing-extensions" },
@@ -1117,8 +1163,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "colorama" },
     { name = "ml-dtypes" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'win32'" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "packaging" },
     { name = "sympy" },
 ]
@@ -1381,7 +1427,7 @@ name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "iniconfig" },
     { name = "packaging" },
     { name = "pluggy" },
@@ -1623,21 +1669,55 @@ sdist = { url = "https://files.pythonhosted.org/packages/71/14/2e4d8a4b12eba8236
 [[package]]
 name = "torch"
 version = "2.15.0"
-source = { registry = "https://pypi.org/simple" }
+source = { registry = "https://download.pytorch.org/whl/cpu" }
+resolution-markers = [
+    "sys_platform == 'darwin'",
+]
 dependencies = [
-    { name = "cuda-bindings", marker = "sys_platform == 'linux'" },
-    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "sys_platform == 'linux'" },
+    { name = "filelock", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "fsspec", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "jinja2", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "networkx", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "setuptools", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "sympy", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "typing-extensions", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+]
+wheels = [
+    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:593e5fd0c204284890d1c3dff643be34e549e1d24523e13402510f960d4da438", upload-time = "2026-10-28T13:17:02Z" },
+]
+
+[[package]]
+name = "torch"
+version = "2.15.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')",
+    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+]
+dependencies = [
+    { name = "cuda-bindings", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "filelock" },
     { name = "fsspec" },
     { name = "jinja2" },
     { name = "networkx" },
-    { name = "nvidia-cudnn-cu13", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-cusparselt-cu13", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-nccl-cu13", marker = "sys_platform == 'linux'" },
-    { name = "nvidia-nvshmem-cu13", marker = "sys_platform == 'linux'" },
+    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "setuptools" },
     { name = "sympy" },
-    { name = "triton", marker = "sys_platform == 'linux'" },
+    { name = "triton", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "typing-extensions" },
 ]
 wheels = [
@@ -1648,19 +1728,93 @@ wheels = [
 ]
 
 [[package]]
+name = "torch"
+version = "2.15.0+cpu"
+source = { registry = "https://download.pytorch.org/whl/cpu" }
+resolution-markers = [
+    "sys_platform == 'win32'",
+    "sys_platform != 'darwin' and sys_platform != 'win32'",
+]
+dependencies = [
+    { name = "filelock", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "fsspec", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "jinja2", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "networkx", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "setuptools", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "sympy", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "typing-extensions", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+]
+wheels = [
+    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-linux_s390x.whl", hash = "sha256:29c74659a82483d9a9c5d7f9e1112973dfa2dce5b3956dba5d1b97381b94cfae", upload-time = "2026-10-28T13:18:25Z" },
+    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:75941d429aaf4450bcd364345d7677e2d54aad45b38fbfcb1c0552450a6e9c40", upload-time = "2026-10-28T13:18:32Z" },
+    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:0955c7e3446326293f48af18fad67872fa31dee5a36a87690eb9e5be8b465be3", upload-time = "2026-10-28T13:18:39Z" },
+    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-win_amd64.whl", hash = "sha256:5af9fb357790db09e62484b12032304f046c22c4b1895ca88c4cf5987ea369ca", upload-time = "2026-10-28T13:18:45Z" },
+    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-win_arm64.whl", hash = "sha256:fe17318e964a6eb4b1380fd6dcd5405264af3e54b10bce7abcce5fa701a3f049", upload-time = "2026-10-28T13:18:48Z" },
+]
+
+[[package]]
+name = "torchvision"
+version = "0.29.2"
+source = { registry = "https://download.pytorch.org/whl/cpu" }
+resolution-markers = [
+    "sys_platform == 'darwin'",
+]
+dependencies = [
+    { name = "numpy", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "pillow", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+]
+wheels = [
+    { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl", hash = "sha256:d412494ff011f24c884a3cffd33eba1cb45a0299d4e26c1e175113f9d3b3ebc7", upload-time = "2026-10-28T14:18:50Z" },
+]
+
+[[package]]
 name = "torchvision"
 version = "0.29.2"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')",
+    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+]
 dependencies = [
-    { name = "numpy" },
-    { name = "pillow" },
-    { name = "torch" },
+    { name = "numpy", marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
+    { name = "pillow", marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/ec/ce97c46e5322b588b95be388f2c21878d014ca20838478e7aab59edd128a/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl", hash = "sha256:d412494ff011f24c884a3cffd33eba1cb45a0299d4e26c1e175113f9d3b3ebc7", size = 1823414, upload-time = "2026-10-28T15:21:31.892Z" },
     { url = "https://files.pythonhosted.org/packages/30/7a/414f8188d01925491f74d8d125fe00e9c2354b6f0ede21c07737c2619ea4/torchvision-0.29.2-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:a47f8f586df22d9e8e436854f9f613448e36788af8fb2e0eba91516034df2189", size = 7739265, upload-time = "2026-10-28T15:21:33.018Z" },
     { url = "https://files.pythonhosted.org/packages/92/74/699d28bed7453dbe40b09d37aab8f6cd75f19a77a77d5ab4588a4f3239e7/torchvision-0.29.2-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:0875f7a23bd298813240f716c56df44ce72ddb45146589442a38edd0e1f59637", size = 7585493, upload-time = "2026-10-28T15:21:34.372Z" },
     { url = "https://files.pythonhosted.org/packages/cf/9a/a728c3af061bff5e0c8a8389b6dfe99646f8290a2f6a5f8fb624a0c15b92/torchvision-0.29.2-py3-none-win_amd64.whl", hash = "sha256:5812c312d4401c3587a045fa4c6228d982ebc4faa9b472275d11afe5852e24f9", size = 1379121, upload-time = "2026-10-28T15:21:30.558Z" },
+]
+
+[[package]]
+name = "torchvision"
+version = "0.29.2+cpu"
+source = { registry = "https://download.pytorch.org/whl/cpu" }
+resolution-markers = [
+    "sys_platform == 'win32'",
+    "sys_platform != 'darwin' and sys_platform != 'win32'",
+]
+dependencies = [
+    { name = "numpy", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "pillow", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+]
+wheels = [
+    { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2%2Bcpu-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:0be2f85933012cb487f844c7483665191653ee8684da89d6d0e34fd63c3a0a88", upload-time = "2026-10-28T14:18:50Z" },
+    { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2%2Bcpu-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:87631236a47be98ab21301e8cb4fc1cbb9325fe0aa7a022e18d2f894087b68c3", upload-time = "2026-10-28T14:18:50Z" },
+    { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2%2Bcpu-py3-none-win_amd64.whl", hash = "sha256:84cb034b4ad99ccfda755270f6a7fff8a1c6694450e29880b99e4a60274e800b", upload-time = "2026-10-28T14:18:50Z" },
 ]
 
 [[package]]
@@ -1727,8 +1881,12 @@ dependencies = [
     { name = "polars" },
     { name = "psutil" },
     { name = "requests" },
-    { name = "torch" },
-    { name = "torchvision" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
+    { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "ultralytics-platform" },
     { name = "ultralytics-thop" },
 ]
@@ -1755,7 +1913,9 @@ version = "2.2.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
-    { name = "torch" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/af/36/d7fdbcd8b19a78fc7f8d8c5398af9c7049d3faa1a0a7c08c377f5af2fdfa/ultralytics_thop-2.2.5.tar.gz", hash = "sha256:ad2ed5b829497b541cdf3b1aaa0dc82c468ad5eb77ba8a999f84e31da1b70984", size = 40247, upload-time = "2026-11-04T09:49:45.809Z" }
 wheels = [
@@ -1789,7 +1949,7 @@ standard = [
     { name = "httptools" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "uvloop", marker = "platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'" },
+    { name = "uvloop", marker = "(platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32') or (platform_python_implementation == 'PyPy' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'cygwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "watchfiles" },
     { name = "websockets" },
 ]
@@ -1826,14 +1986,20 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+cpu = [
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+]
 tensorrt = [
-    { name = "nvidia-modelopt", extra = ["onnx"] },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'win32'" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'win32'" },
-    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32'" },
-    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')" },
-    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "onnxruntime-gpu", version = "1.32.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'aarch64' or (platform_machine == 'ARM64' and sys_platform == 'win32') or sys_platform == 'darwin'" },
+    { name = "nvidia-modelopt", extra = ["onnx"], marker = "extra == 'extra-14-vball-analyser-tensorrt'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'ARM64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.32.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'ARM64' and sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'ARM64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-tensorrt')" },
     { name = "onnxslim" },
     { name = "tensorrt" },
 ]
@@ -1860,10 +2026,12 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "scipy", specifier = ">=1.18.1" },
     { name = "tensorrt", marker = "extra == 'tensorrt'", specifier = ">=11.5.0.63" },
+    { name = "torch", marker = "extra == 'cpu'", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "vball-analyser", extra = "cpu" } },
+    { name = "torchvision", marker = "extra == 'cpu'", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "vball-analyser", extra = "cpu" } },
     { name = "ultralytics", specifier = ">=8.4.219" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
 ]
-provides-extras = ["tensorrt"]
+provides-extras = ["cpu", "tensorrt"]
 
 [package.metadata.requires-dev]
 dev = [

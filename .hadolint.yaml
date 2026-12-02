@@ -1,0 +1,4 @@
+failure-threshold: warning
+ignored:
+  # Pinning apt versions breaks frequently as Debian slim security updates rotate.
+  - DL3008
