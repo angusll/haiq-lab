@@ -2,25 +2,25 @@ version = 1
 revision = 3
 requires-python = "==3.12.*"
 resolution-markers = [
-    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')",
-    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')",
+    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
 ]
 conflicts = [[
-    { package = "vball-analyser", extra = "cpu" },
-    { package = "vball-analyser", extra = "tensorrt" },
+    { package = "haiq-lab", extra = "cpu" },
+    { package = "haiq-lab", extra = "tensorrt" },
 ]]
 
 [[package]]
@@ -190,7 +190,7 @@ name = "cuda-bindings"
 version = "13.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "cuda-pathfinder", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b9/a6/13d14600381bdbfe55dfc35564e4bf4a208f169ee9f6cbeb356564268aff/cuda_bindings-13.5.0-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:40eadfad6ae1554f8c1aa456620a85a49a275fc902f2c6dd93ee8c488b2c5e9f", size = 7354398, upload-time = "2026-11-05T12:06:03.542Z" },
@@ -217,40 +217,40 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cufft", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cufile", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-cusolver", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 
 [[package]]
@@ -369,6 +369,78 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/01/ee/02a2c011bdab74c6fb3c75474d40b3052059d95df7e73351460c8588d963/h11-0.16.0.tar.gz", hash = "sha256:4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1", size = 101250, upload-time = "2025-04-24T03:35:25.427Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl", hash = "sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86", size = 37515, upload-time = "2025-04-24T03:35:24.344Z" },
+]
+
+[[package]]
+name = "haiq-lab"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "av" },
+    { name = "fastapi" },
+    { name = "lap" },
+    { name = "numpy" },
+    { name = "opencv-python-headless" },
+    { name = "pydantic" },
+    { name = "python-multipart" },
+    { name = "scipy" },
+    { name = "ultralytics" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.optional-dependencies]
+cpu = [
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+]
+tensorrt = [
+    { name = "nvidia-modelopt", extra = ["onnx"], marker = "extra == 'extra-8-haiq-lab-tensorrt'" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'ARM64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.32.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'ARM64' and sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'ARM64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnxslim" },
+    { name = "tensorrt" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "httpx" },
+    { name = "pytest" },
+    { name = "pytest-xdist" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", specifier = ">=19.0.2" },
+    { name = "fastapi", specifier = ">=0.165.0" },
+    { name = "lap", specifier = ">=0.5.12" },
+    { name = "numpy", specifier = ">=2.5.5" },
+    { name = "nvidia-modelopt", extras = ["onnx"], marker = "extra == 'tensorrt'", specifier = ">=0.44" },
+    { name = "onnx", marker = "extra == 'tensorrt'", specifier = ">=1.21.0" },
+    { name = "onnxruntime-gpu", marker = "extra == 'tensorrt'" },
+    { name = "onnxslim", marker = "extra == 'tensorrt'", specifier = ">=0.1.99" },
+    { name = "opencv-python-headless", specifier = ">=5.1.0.95" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "python-multipart", specifier = ">=0.0.34" },
+    { name = "scipy", specifier = ">=1.18.1" },
+    { name = "tensorrt", marker = "extra == 'tensorrt'", specifier = ">=11.5.0.63" },
+    { name = "torch", marker = "extra == 'cpu'", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "haiq-lab", extra = "cpu" } },
+    { name = "torchvision", marker = "extra == 'cpu'", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "haiq-lab", extra = "cpu" } },
+    { name = "ultralytics", specifier = ">=8.4.219" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
+]
+provides-extras = ["cpu", "tensorrt"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "pytest-xdist", specifier = ">=3.8.0" },
 ]
 
 [[package]]
@@ -694,7 +766,7 @@ name = "nvidia-cublas"
 version = "13.4.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d0/a0/5cd9d4b08a8320f7ca150ee0d66c97e98092922e338336cb4b62da7500c3/nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:4eb1472bf92b741e7cf24da7978dde251b58ddec2092d9f6a04f3623eb4e9a15", size = 513048232, upload-time = "2026-07-16T09:45:07.751Z" },
@@ -748,7 +820,7 @@ name = "nvidia-cudnn-cu13"
 version = "9.26.0.51"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cublas", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c5/1c/01e1dd3dec6ffe0baaff7e722b8946d867353d05a01301f128f1730fde0b/nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8e5b4f5eccff721416f70ecf4353172fc4d5cdd8ca869fe6f983a4a5b0147b20", size = 595329497, upload-time = "2026-09-10T16:45:39.945Z" },
@@ -761,7 +833,7 @@ name = "nvidia-cufft"
 version = "12.2.0.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/8d/f650e6d527f9d22b5ded906c000eaebb037721c06d4ecd906df62f300979/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ed438568ae1088ba2c25789d10205d4104b8b140b7bd942e39a787947a0fb74", size = 218244742, upload-time = "2026-07-16T09:47:08.76Z" },
@@ -783,9 +855,9 @@ name = "nvidia-cusolver"
 version = "12.2.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/df/9e6b603f1d64040ce3e076e9bce1b78e2d588d0aabc9783f351cecd861ab/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8be097fca28de6be0990ab216ee9b804dd51077e1d1d83acf6c9850650bdc64d", size = 250383075, upload-time = "2026-07-16T09:50:16.355Z" },
@@ -798,7 +870,7 @@ name = "nvidia-cusparse"
 version = "12.7.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (platform_machine != 'aarch64' and sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/35/abbd278fb6d039fcfb5175efa10a21007a11878bec59920d84854b47d766/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:597eff2cd83e3ab1d1e3a0dce9c9c879d77cf64ec2659bfdb5af6a5d02e7aaa9", size = 169043093, upload-time = "2026-07-16T09:51:37.058Z" },
@@ -857,15 +929,15 @@ onnx = [
     { name = "cupy-cuda13x", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "lief" },
     { name = "ml-dtypes" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "onnx-graphsurgeon" },
     { name = "onnxconverter-common" },
     { name = "onnxruntime", marker = "platform_machine == 'aarch64' or (platform_machine == 'ARM64' and sys_platform == 'win32') or sys_platform == 'darwin'" },
     { name = "onnxruntime-ep-nv-tensorrt-rtx-cu13", marker = "platform_machine == 'ARM64' and sys_platform == 'win32'" },
-    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'AMD64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'AMD64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform != 'linux' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "onnxscript" },
     { name = "onnxslim" },
     { name = "polygraphy" },
@@ -896,7 +968,7 @@ name = "nvidia-nvshmem-cu13"
 version = "3.7.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-cccl", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cuda-cccl", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/81/11/1767ef120299972822a43aceffbc81ac813aad2089d817e36e4e12aa4c9c/nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:0e748308b9e0a8a8d81859353f3e6c98fbe85a85f652a915a2ba60149a0bd124", size = 135174619, upload-time = "2026-07-17T19:24:15.404Z" },
@@ -986,8 +1058,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ml-dtypes" },
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/35/da/aae4506866bdd18612be95bdd95150714dc14c70ed9d83561b00bc7bd29f/onnx_graphsurgeon-0.6.1-py2.py3-none-any.whl", hash = "sha256:fabc53fc60909dd032cfd889016dd5d4139ab566af4a9039002818f552c73547", size = 59337, upload-time = "2026-04-08T19:29:29.678Z" },
@@ -1000,8 +1072,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ml-dtypes" },
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "packaging" },
     { name = "sympy" },
     { name = "typing-extensions" },
@@ -1017,8 +1089,8 @@ version = "1.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "packaging" },
     { name = "protobuf" },
 ]
@@ -1145,8 +1217,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ml-dtypes" },
     { name = "numpy" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "onnx-ir" },
     { name = "packaging" },
     { name = "typing-extensions" },
@@ -1163,8 +1235,8 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "colorama" },
     { name = "ml-dtypes" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-8-haiq-lab-tensorrt') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "packaging" },
     { name = "sympy" },
 ]
@@ -1427,7 +1499,7 @@ name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "iniconfig" },
     { name = "packaging" },
     { name = "pluggy" },
@@ -1674,13 +1746,13 @@ resolution-markers = [
     "sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "fsspec", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "jinja2", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "networkx", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "setuptools", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "sympy", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "typing-extensions", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "filelock", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "fsspec", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "jinja2", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "networkx", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "setuptools", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "sympy", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "typing-extensions", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:593e5fd0c204284890d1c3dff643be34e549e1d24523e13402510f960d4da438", upload-time = "2026-10-28T13:17:02Z" },
@@ -1691,33 +1763,33 @@ name = "torch"
 version = "2.15.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')",
-    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')",
+    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
 ]
 dependencies = [
-    { name = "cuda-bindings", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "cuda-bindings", marker = "(sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "filelock" },
     { name = "fsspec" },
     { name = "jinja2" },
     { name = "networkx" },
-    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "setuptools" },
     { name = "sympy" },
-    { name = "triton", marker = "(sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "triton", marker = "(sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "typing-extensions" },
 ]
 wheels = [
@@ -1736,13 +1808,13 @@ resolution-markers = [
     "sys_platform != 'darwin' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "filelock", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "fsspec", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "jinja2", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "networkx", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "setuptools", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "sympy", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "typing-extensions", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "filelock", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "fsspec", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "jinja2", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "networkx", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "setuptools", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "sympy", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "typing-extensions", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-linux_s390x.whl", hash = "sha256:29c74659a82483d9a9c5d7f9e1112973dfa2dce5b3956dba5d1b97381b94cfae", upload-time = "2026-10-28T13:18:25Z" },
@@ -1760,9 +1832,9 @@ resolution-markers = [
     "sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "numpy", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "pillow", marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "numpy", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "pillow", marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl", hash = "sha256:d412494ff011f24c884a3cffd33eba1cb45a0299d4e26c1e175113f9d3b3ebc7", upload-time = "2026-10-28T14:18:50Z" },
@@ -1773,23 +1845,23 @@ name = "torchvision"
 version = "0.29.2"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')",
-    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
-    "sys_platform == 'darwin' and extra != 'extra-14-vball-analyser-cpu' and extra != 'extra-14-vball-analyser-tensorrt'",
+    "platform_machine == 'ARM64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "(platform_machine != 'aarch64' and platform_machine != 's390x' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (platform_machine != 'aarch64' and platform_machine != 's390x' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')",
+    "platform_machine == 's390x' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 'aarch64' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine != 's390x' and sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "platform_machine == 's390x' and sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
+    "sys_platform == 'darwin' and extra != 'extra-8-haiq-lab-cpu' and extra != 'extra-8-haiq-lab-tensorrt'",
 ]
 dependencies = [
-    { name = "numpy", marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
-    { name = "pillow", marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
+    { name = "numpy", marker = "extra == 'extra-8-haiq-lab-tensorrt' or extra != 'extra-8-haiq-lab-cpu'" },
+    { name = "pillow", marker = "extra == 'extra-8-haiq-lab-tensorrt' or extra != 'extra-8-haiq-lab-cpu'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-8-haiq-lab-tensorrt' or extra != 'extra-8-haiq-lab-cpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/ec/ce97c46e5322b588b95be388f2c21878d014ca20838478e7aab59edd128a/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl", hash = "sha256:d412494ff011f24c884a3cffd33eba1cb45a0299d4e26c1e175113f9d3b3ebc7", size = 1823414, upload-time = "2026-10-28T15:21:31.892Z" },
@@ -1807,9 +1879,9 @@ resolution-markers = [
     "sys_platform != 'darwin' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "numpy", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "pillow", marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "numpy", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "pillow", marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2%2Bcpu-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:0be2f85933012cb487f844c7483665191653ee8684da89d6d0e34fd63c3a0a88", upload-time = "2026-10-28T14:18:50Z" },
@@ -1881,12 +1953,12 @@ dependencies = [
     { name = "polars" },
     { name = "psutil" },
     { name = "requests" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
-    { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-8-haiq-lab-tensorrt' or extra != 'extra-8-haiq-lab-cpu'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-8-haiq-lab-tensorrt' or extra != 'extra-8-haiq-lab-cpu'" },
+    { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "ultralytics-platform" },
     { name = "ultralytics-thop" },
 ]
@@ -1913,9 +1985,9 @@ version = "2.2.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-14-vball-analyser-tensorrt' or extra != 'extra-14-vball-analyser-cpu'" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-8-haiq-lab-tensorrt' or extra != 'extra-8-haiq-lab-cpu'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-8-haiq-lab-cpu') or (extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/af/36/d7fdbcd8b19a78fc7f8d8c5398af9c7049d3faa1a0a7c08c377f5af2fdfa/ultralytics_thop-2.2.5.tar.gz", hash = "sha256:ad2ed5b829497b541cdf3b1aaa0dc82c468ad5eb77ba8a999f84e31da1b70984", size = 40247, upload-time = "2026-11-04T09:49:45.809Z" }
 wheels = [
@@ -1949,7 +2021,7 @@ standard = [
     { name = "httptools" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "uvloop", marker = "(platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32') or (platform_python_implementation == 'PyPy' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'cygwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
+    { name = "uvloop", marker = "(platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32') or (platform_python_implementation == 'PyPy' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'cygwin' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt') or (sys_platform == 'win32' and extra == 'extra-8-haiq-lab-cpu' and extra == 'extra-8-haiq-lab-tensorrt')" },
     { name = "watchfiles" },
     { name = "websockets" },
 ]
@@ -1966,78 +2038,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/51/27/c1d2f9fa977f8f42ea294604166df10e0027e6dc6cd17f85ede386c9bf36/uvloop-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:090865d8ce7a03986755a3ce711b7dd0d4b44eb14ab74368b717f3fad1180208", size = 4532597, upload-time = "2026-10-01T03:15:47.258Z" },
     { url = "https://files.pythonhosted.org/packages/42/dd/2cb6a2c8a30ca55c07a882dd4ae4ceae0fa7d8c15b25b3b7cb9a4b6cf4ca/uvloop-0.23.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:bd6f2f81c7b9da99d301c0b16b82044e76fe887086e42e1590ecf520b94dbdac", size = 4230048, upload-time = "2026-10-01T03:15:49.119Z" },
     { url = "https://files.pythonhosted.org/packages/f4/52/29989cbaa4022dc4ef35c1dd60a4ab989e4c2065f341ed483ae71d2bd950/uvloop-0.23.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:a6ac96da66c35bf789bdcde78a88dc7d56b7907d8379648c54adc1c61594575d", size = 4394152, upload-time = "2026-10-01T03:15:50.829Z" },
-]
-
-[[package]]
-name = "vball-analyser"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "av" },
-    { name = "fastapi" },
-    { name = "lap" },
-    { name = "numpy" },
-    { name = "opencv-python-headless" },
-    { name = "pydantic" },
-    { name = "python-multipart" },
-    { name = "scipy" },
-    { name = "ultralytics" },
-    { name = "uvicorn", extra = ["standard"] },
-]
-
-[package.optional-dependencies]
-cpu = [
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-14-vball-analyser-cpu') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-]
-tensorrt = [
-    { name = "nvidia-modelopt", extra = ["onnx"], marker = "extra == 'extra-14-vball-analyser-tensorrt'" },
-    { name = "onnx", version = "1.21.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnx", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnxruntime-gpu", version = "1.22.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'ARM64' and platform_machine != 'aarch64' and sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'ARM64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnxruntime-gpu", version = "1.24.4", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnxruntime-gpu", version = "1.30.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'x86_64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform != 'linux' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnxruntime-gpu", version = "1.32.0", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine == 'ARM64' and sys_platform == 'win32' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'aarch64' and sys_platform != 'win32' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine == 'aarch64' and extra == 'extra-14-vball-analyser-tensorrt') or (platform_machine != 'ARM64' and extra == 'extra-14-vball-analyser-cpu' and extra == 'extra-14-vball-analyser-tensorrt') or (sys_platform == 'darwin' and extra == 'extra-14-vball-analyser-tensorrt')" },
-    { name = "onnxslim" },
-    { name = "tensorrt" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "httpx" },
-    { name = "pytest" },
-    { name = "pytest-xdist" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "av", specifier = ">=19.0.2" },
-    { name = "fastapi", specifier = ">=0.165.0" },
-    { name = "lap", specifier = ">=0.5.12" },
-    { name = "numpy", specifier = ">=2.5.5" },
-    { name = "nvidia-modelopt", extras = ["onnx"], marker = "extra == 'tensorrt'", specifier = ">=0.44" },
-    { name = "onnx", marker = "extra == 'tensorrt'", specifier = ">=1.21.0" },
-    { name = "onnxruntime-gpu", marker = "extra == 'tensorrt'" },
-    { name = "onnxslim", marker = "extra == 'tensorrt'", specifier = ">=0.1.99" },
-    { name = "opencv-python-headless", specifier = ">=5.1.0.95" },
-    { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "python-multipart", specifier = ">=0.0.34" },
-    { name = "scipy", specifier = ">=1.18.1" },
-    { name = "tensorrt", marker = "extra == 'tensorrt'", specifier = ">=11.5.0.63" },
-    { name = "torch", marker = "extra == 'cpu'", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "vball-analyser", extra = "cpu" } },
-    { name = "torchvision", marker = "extra == 'cpu'", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "vball-analyser", extra = "cpu" } },
-    { name = "ultralytics", specifier = ">=8.4.219" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
-]
-provides-extras = ["cpu", "tensorrt"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "httpx", specifier = ">=0.29.0" },
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "pytest-xdist", specifier = ">=3.8.0" },
 ]
 
 [[package]]

@@ -50,10 +50,10 @@ RUN groupadd --gid 1000 appuser \
     && chown -R appuser:appuser /app/data /app/models /videos
 
 FROM base AS runtime-false
-ENV VBALL_GPU_BUILD=false
+ENV HAIQ_GPU_BUILD=false
 
 FROM base AS runtime-true
-ENV VBALL_GPU_BUILD=true \
+ENV HAIQ_GPU_BUILD=true \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility
 
@@ -63,18 +63,18 @@ FROM runtime-${GPU} AS final
 # hadolint ignore=DL3064
 ENV HOME=/tmp \
     YOLO_CONFIG_DIR=/tmp/ultralytics \
-    VBALL_HOST=0.0.0.0 \
-    VBALL_PORT=8081 \
-    VBALL_DATA_DIR=/app/data \
-    VBALL_MODELS_DIR=/app/models \
-    VBALL_SECRET_FILE=/app/data/.vball_secret \
-    VBALL_ALLOWED_LOCAL_DIRS=/app/data:/videos
+    HAIQ_HOST=0.0.0.0 \
+    HAIQ_PORT=8081 \
+    HAIQ_DATA_DIR=/app/data \
+    HAIQ_MODELS_DIR=/app/models \
+    HAIQ_SECRET_FILE=/app/data/.haiq_secret \
+    HAIQ_ALLOWED_LOCAL_DIRS=/app/data:/videos
 
 USER appuser
 
 EXPOSE 8081
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD ["python", "-c", "import os, urllib.request; port = os.environ.get('VBALL_PORT', '8081'); urllib.request.urlopen(f'http://127.0.0.1:{port}/static/styles.css', timeout=4)"]
+    CMD ["python", "-c", "import os, urllib.request; port = os.environ.get('HAIQ_PORT', os.environ.get('VBALL_PORT', '8081')); urllib.request.urlopen(f'http://127.0.0.1:{port}/static/styles.css', timeout=4)"]
 
-CMD ["vball-analyser"]
+CMD ["haiq-lab"]

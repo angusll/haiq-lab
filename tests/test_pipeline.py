@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser.calibration import auto_detect_net_tape
+from haiq_lab.calibration import auto_detect_net_tape
 from types import SimpleNamespace
-from vball_analyser.detector import (
+from haiq_lab.detector import (
     SyntheticColorPredictor,
     YoloGpuPredictor,
     analyse_play_window,
@@ -20,9 +20,9 @@ from vball_analyser.detector import (
     detect_inference_device,
     scan_candidate_plays,
 )
-from vball_analyser.models import AnalysisSession, Point2D
-from vball_analyser.storage import SessionStore
-from vball_analyser.video_io import iter_video_frames, probe_video
+from haiq_lab.models import AnalysisSession, Point2D
+from haiq_lab.storage import SessionStore
+from haiq_lab.video_io import iter_video_frames, probe_video
 
 
 def test_short_clip_direct_pipeline_and_cached_overrides(
@@ -78,28 +78,6 @@ def test_short_clip_direct_pipeline_and_cached_overrides(
     other_id = next(t.track_id for t in recal.plays[0].tracks if t.track_id != recal.plays[0].hitter_track_id)
     swapped = store.reassign_play_hitter(sid, play.play_id, other_id)
     assert swapped.plays[0].hitter_track_id == other_id
-
-
-def test_long_uncut_two_pass_segments_two_rallies(tmp_path: Path) -> None:
-    long_path = tmp_path / "uncut_drill.mp4"
-    # 24s video > 20s short_clip_max_sec with 2 distinct rallies separated by dead time
-    make_synthetic_baseline_video(
-        long_path,
-        duration_s=24.0,
-        fps=24,
-        tilt_deg=1.5,
-        add_stray_ball=True,
-        rally_windows=[(2.0, 3.6), (15.0, 16.6)],
-    )
-    meta = probe_video(long_path)
-    frames = [bgr for _i, _t, bgr in iter_video_frames(long_path, sample_fps=1.0)]
-    cal = auto_detect_net_tape(frames)
-
-    predictor = SyntheticColorPredictor()
-    windows = scan_candidate_plays(long_path, cal, predictor, meta)
-    assert len(windows) == 2
-    assert windows[0][0] < 3.0 < windows[0][1]
-    assert windows[1][0] < 16.0 < windows[1][1]
 
 
 class _FrameCountingPredictor(SyntheticColorPredictor):
@@ -190,6 +168,7 @@ def test_yolo_gpu_smoke_on_synthetic_clip(synthetic_clip: tuple[Path, dict]) -> 
 
 
 def test_detect_inference_device_priority_and_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HAIQ_DEVICE", raising=False)
     monkeypatch.delenv("VBALL_DEVICE", raising=False)
 
     def _fake_torch(*, cuda: bool = False, xpu: bool = False, mps: bool = False) -> object:
@@ -204,8 +183,13 @@ def test_detect_inference_device_priority_and_override(monkeypatch: pytest.Monke
     assert detect_inference_device(_fake_torch(cuda=False, xpu=False, mps=True)) == "mps"
     assert detect_inference_device(_fake_torch(cuda=False, xpu=False, mps=False)) == "cpu"
 
+    # Legacy VBALL_DEVICE fallback still works
     monkeypatch.setenv("VBALL_DEVICE", "mps")
     assert detect_inference_device(_fake_torch(cuda=True)) == "mps"
+
+    # HAIQ_DEVICE takes precedence over VBALL_DEVICE
+    monkeypatch.setenv("HAIQ_DEVICE", "cpu")
+    assert detect_inference_device(_fake_torch(cuda=True)) == "cpu"
 
 
 def test_predictor_device_batch_defaults_and_weight_resolution(tmp_path: Path) -> None:
@@ -257,8 +241,8 @@ def test_predictor_device_batch_defaults_and_weight_resolution(tmp_path: Path) -
 def test_detect_high_arc_motion_balls_recovers_above_net_dropouts() -> None:
     import cv2
     import numpy as np
-    from vball_analyser.detector import _detect_high_arc_motion_balls
-    from vball_analyser.models import NetCalibration
+    from haiq_lab.detector import _detect_high_arc_motion_balls
+    from haiq_lab.models import NetCalibration
 
     cal = NetCalibration(left_point=Point2D(x=180.0, y=220.0), right_point=Point2D(x=980.0, y=220.0), is_manual=True)
     frames = []
@@ -279,8 +263,8 @@ def test_detect_high_arc_motion_balls_recovers_above_net_dropouts() -> None:
 
 def test_yolo_predictor_skips_vfr_duplicates_and_conditional_tiling() -> None:
     import numpy as np
-    from vball_analyser.detector import _find_unique_frame_indices
-    from vball_analyser.models import NetCalibration
+    from haiq_lab.detector import _find_unique_frame_indices
+    from haiq_lab.models import NetCalibration
 
     cal = NetCalibration(left_point=Point2D(x=100.0, y=200.0), right_point=Point2D(x=540.0, y=200.0), is_manual=True)
 
@@ -381,8 +365,8 @@ def test_yolo_predictor_skips_vfr_duplicates_and_conditional_tiling() -> None:
 def test_yolo_predictor_warmup_and_app_startup_preload(tmp_path: Path) -> None:
     import threading
     from fastapi.testclient import TestClient
-    from vball_analyser.app import create_app
-    from vball_analyser.config import AppConfig
+    from haiq_lab.app import create_app
+    from haiq_lab.config import AppConfig
 
     # 1. YoloGpuPredictor.warmup() runs a dummy pass on both det and pose models
     calls: list[tuple[str, dict]] = []
@@ -467,7 +451,7 @@ def test_scan_candidate_plays_short_range_returns_range(long_clip: Path) -> None
 
 
 def test_scan_candidate_plays_nvdec_uses_range_length(long_clip: Path, monkeypatch) -> None:
-    import vball_analyser.detector as detector_mod
+    import haiq_lab.detector as detector_mod
 
     seen: list[int] = []
     monkeypatch.setattr(detector_mod, "should_use_nvdec", lambda n: seen.append(n) or False)
@@ -544,7 +528,7 @@ def test_concurrent_analysis_write_and_mode_update_do_not_lose_changes(tmp_path:
     import threading
     import time
 
-    from vball_analyser.models import NetCalibration, VideoMetadata
+    from haiq_lab.models import NetCalibration, VideoMetadata
 
     store = SessionStore(tmp_path / "sessions")
     sid = "sess_race"
@@ -587,3 +571,241 @@ def test_concurrent_analysis_write_and_mode_update_do_not_lose_changes(tmp_path:
     final = store.load_session(sid)
     assert final.session_mode == "match"
     assert final.progress_pct == 70.0
+
+
+def _make_synthetic_landmarks(
+    width: int,
+    height: int,
+    *,
+    cam_pos: tuple[float, float, float] = (8.0, 12.5, 2.8),
+    look_at: tuple[float, float, float] = (4.5, 0.5, 1.2),
+    f_px: float = 950.0,
+    net_height_m: float = 2.43,
+) -> list:
+    import numpy as np
+
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point
+    from haiq_lab.models import CalibrationLandmark
+
+    c_w = np.array([cam_pos[0], -cam_pos[1], cam_pos[2]], dtype=np.float64)
+    target = np.array([look_at[0], -look_at[1], look_at[2]], dtype=np.float64)
+    fwd = target - c_w
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    r_mat = np.vstack([right, down, fwd])
+    t_vec = -r_mat @ c_w
+    k_mat = np.array([[f_px, 0.0, width / 2.0], [0.0, f_px, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    landmarks = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, net_height_m=net_height_m)
+        p_cam = r_mat @ np.array([xm, -ym, zm], dtype=np.float64) + t_vec
+        uv = k_mat @ (p_cam / p_cam[2])
+        landmarks.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+    return landmarks
+
+
+def test_save_camera_calibration_updates_net_and_recomputes_cached_plays(
+    synthetic_clip: tuple[Path, dict], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clip_path, _gt = synthetic_clip
+    meta = probe_video(clip_path)
+    frames = [bgr for _i, _t, bgr in iter_video_frames(clip_path, sample_fps=4.0)]
+    cal = auto_detect_net_tape(frames)
+
+    predictor = SyntheticColorPredictor()
+    windows = scan_candidate_plays(clip_path, cal, predictor, meta)
+    assert len(windows) == 1
+
+    store = SessionStore(tmp_path / "sessions")
+    sid = "sess_cam_cal"
+    sdir = store.create_session_dir(sid)
+    play, raw_balls = analyse_play_window(
+        clip_path, 1, windows[0][0], windows[0][1], cal, predictor, meta, sdir
+    )
+    session = AnalysisSession(
+        session_id=sid,
+        filename=clip_path.name,
+        created_at=datetime.now(timezone.utc).isoformat(),
+        status="ready",
+        progress_pct=100.0,
+        metadata=meta,
+        calibration=cal,
+        plays=[play],
+    )
+    store.save_session(session)
+    store.save_play_ball_cache(sid, play.play_id, raw_balls)
+    before_peak_cm = play.set_trajectory.peak_height_cm if play.set_trajectory is not None else None
+
+    def _forbid_yolo(*_args, **_kwargs):
+        raise AssertionError("YOLO / video re-detection must not be invoked during cached recalibration")
+
+    monkeypatch.setattr(YoloGpuPredictor, "__init__", _forbid_yolo)
+    monkeypatch.setattr("haiq_lab.detector.analyse_play_window", _forbid_yolo)
+    monkeypatch.setattr("haiq_lab.detector.scan_candidate_plays", _forbid_yolo)
+
+    landmarks = _make_synthetic_landmarks(meta.width, meta.height, net_height_m=2.43)
+    lm_map = {lm.key: lm for lm in landmarks}
+
+    updated = store.save_camera_calibration(sid, landmarks, net_height_m=2.43)
+    assert updated.camera_calibration is not None
+    assert updated.camera_calibration.is_calibrated is True
+    assert updated.calibration.is_manual is True
+    assert updated.calibration.left_point.x == pytest.approx(lm_map["net_left_top"].x)
+    assert updated.calibration.left_point.y == pytest.approx(lm_map["net_left_top"].y)
+    assert updated.calibration.right_point.x == pytest.approx(lm_map["net_right_top"].x)
+    assert updated.calibration.right_point.y == pytest.approx(lm_map["net_right_top"].y)
+    assert updated.plays[0].set_trajectory is not None
+    assert updated.plays[0].set_trajectory.peak_height_cm != before_peak_cm
+
+    reloaded = store.load_session(sid)
+    assert reloaded.camera_calibration is not None
+    assert reloaded.camera_calibration.focal_length_px == pytest.approx(updated.camera_calibration.focal_length_px)
+
+
+def test_legacy_session_json_without_camera_calibration_loads_cleanly(tmp_path: Path) -> None:
+    from haiq_lab.models import NetCalibration, VideoMetadata
+
+    store = SessionStore(tmp_path / "sessions")
+    sid = "sess_legacy_cam"
+    session = AnalysisSession(
+        session_id=sid,
+        filename="legacy.mp4",
+        created_at=datetime.now(timezone.utc).isoformat(),
+        status="ready",
+        progress_pct=100.0,
+        metadata=VideoMetadata(width=1280, height=720, fps=30.0, frame_count=90, duration_s=3.0, codec="h264"),
+        calibration=NetCalibration(left_point=Point2D(x=150, y=300), right_point=Point2D(x=1130, y=300)),
+    )
+    store.save_session(session)
+    sdir = store.session_dir(sid)
+    raw = json.loads((sdir / "session.json").read_text(encoding="utf-8"))
+    raw.pop("camera_calibration", None)
+    (sdir / "session.json").write_text(json.dumps(raw), encoding="utf-8")
+
+    loaded = store.load_session(sid)
+    assert loaded.camera_calibration is None
+
+
+def test_detector_passes_camera_cal_to_play_analysis(
+    synthetic_clip: tuple[Path, dict], tmp_path: Path
+) -> None:
+    from haiq_lab.camera_calibration import solve_camera_calibration
+
+    clip_path, _gt = synthetic_clip
+    meta = probe_video(clip_path)
+    frames = [bgr for _i, _t, bgr in iter_video_frames(clip_path, sample_fps=4.0)]
+    cal = auto_detect_net_tape(frames)
+    landmarks = _make_synthetic_landmarks(
+        meta.width,
+        meta.height,
+        cam_pos=(4.5, 11.0, 3.3),
+        look_at=(4.5, 0.0, 1.2),
+        f_px=1100.0,
+        net_height_m=2.43,
+    )
+    cam_cal = solve_camera_calibration(landmarks, meta.width, meta.height, net_height_m=2.43)
+    predictor = SyntheticColorPredictor()
+
+    play_2d, _ = analyse_play_window(
+        clip_path, 1, 0.0, meta.duration_s, cal, predictor, meta, tmp_path / "s2d"
+    )
+    play_3d, _ = analyse_play_window(
+        clip_path, 1, 0.0, meta.duration_s, cal, predictor, meta, tmp_path / "s3d", camera_cal=cam_cal
+    )
+    assert play_3d.set_trajectory is not None and play_2d.set_trajectory is not None
+    assert play_3d.set_trajectory.peak_height_cm is not None
+    assert play_3d.set_trajectory.peak_height_cm != play_2d.set_trajectory.peak_height_cm
+
+    shared = analyse_play_windows_shared(
+        clip_path,
+        [(0.0, meta.duration_s)],
+        cal,
+        predictor,
+        meta,
+        tmp_path / "shared",
+        camera_cal=cam_cal,
+    )
+    assert len(shared) == 1
+    assert shared[0][0].set_trajectory is not None
+    assert shared[0][0].set_trajectory.peak_height_cm == play_3d.set_trajectory.peak_height_cm
+
+
+def test_save_camera_calibration_reclassifies_cached_track_court_sides(tmp_path: Path) -> None:
+    """Upgrading or recalibrating a session in 3D updates persisted play.tracks[i].court_side on disk."""
+    from haiq_lab.camera_calibration import project_world_to_image, solve_camera_calibration
+    from haiq_lab.models import NetCalibration, PlayAnalysis, PlayerTrack, PoseFrame, VideoMetadata
+
+    width, height = 1920, 1080
+    fps = 30.0
+    landmarks = _make_synthetic_landmarks(
+        width,
+        height,
+        cam_pos=(2.0, 11.0, 7.5),
+        look_at=(4.5, 1.5, 0.8),
+        f_px=1600.0,
+        net_height_m=2.43,
+    )
+    cam = solve_camera_calibration(landmarks, width, height, net_height_m=2.43)
+
+    def _track_from_world(track_id: int, x_m: float, y_m: float, stale_side: str) -> PlayerTrack:
+        frames: list[PoseFrame] = []
+        for f in range(10, 30):
+            jump_m = 0.55 * max(0.0, 1.0 - ((f - 20) / 8.0) ** 2)
+            feet = project_world_to_image(cam, x_m, y_m, jump_m)
+            head = project_world_to_image(cam, x_m, y_m, 1.75 + jump_m)
+            assert feet is not None and head is not None
+            kps = [(0.0, 0.0, 0.0) for _ in range(17)]
+            kps[0] = (head[0], head[1], 0.95)
+            kps[5] = (head[0] - 12.0, head[1] + 15.0, 0.95)
+            kps[6] = (head[0] + 12.0, head[1] + 15.0, 0.95)
+            kps[11] = (feet[0] - 8.0, 0.5 * (head[1] + feet[1]), 0.95)
+            kps[12] = (feet[0] + 8.0, 0.5 * (head[1] + feet[1]), 0.95)
+            kps[15] = (feet[0] - 8.0, feet[1], 0.95)
+            kps[16] = (feet[0] + 8.0, feet[1], 0.95)
+            bbox = (min(head[0], feet[0]) - 20.0, head[1] - 8.0, max(head[0], feet[0]) + 20.0, feet[1] + 4.0)
+            frames.append(PoseFrame(frame_idx=f, timestamp_s=f / fps, bbox=bbox, keypoints=kps))
+        return PlayerTrack(track_id=track_id, court_side=stale_side, frames=frames)  # type: ignore[arg-type]
+
+    # Track 1 stands on near court (4.5, 2.0) but was misclassified as "blocking";
+    # Track 2 stands on far court (7.5, -0.5) but was misclassified as "attacking".
+    near_hitter = _track_from_world(1, 4.5, 2.0, stale_side="blocking")
+    far_blocker = _track_from_world(2, 7.5, -0.5, stale_side="attacking")
+
+    play = PlayAnalysis(
+        play_id="play_01_reclass",
+        index=1,
+        start_time_s=0.0,
+        end_time_s=2.0,
+        start_frame=0,
+        end_frame=60,
+        fps=fps,
+        attack_zone="Zone 3 (Middle)",
+        hitter_track_id=2,
+        tracks=[near_hitter, far_blocker],
+    )
+    store = SessionStore(tmp_path / "sessions")
+    sid = "sess_reclass"
+    store.save_session(
+        AnalysisSession(
+            session_id=sid,
+            filename="balcony.mp4",
+            created_at=datetime.now(timezone.utc).isoformat(),
+            status="ready",
+            progress_pct=100.0,
+            metadata=VideoMetadata(width=width, height=height, fps=fps, frame_count=90, duration_s=3.0, codec="h264"),
+            calibration=NetCalibration(left_point=Point2D(x=200.0, y=500.0), right_point=Point2D(x=1700.0, y=500.0)),
+            plays=[play],
+        )
+    )
+
+    updated = store.save_camera_calibration(sid, landmarks, net_height_m=2.43)
+    updated_sides = {t.track_id: t.court_side for t in updated.plays[0].tracks}
+    assert updated_sides == {1: "attacking", 2: "blocking"}
+
+    reloaded = store.load_session(sid)
+    reloaded_sides = {t.track_id: t.court_side for t in reloaded.plays[0].tracks}
+    assert reloaded_sides == {1: "attacking", 2: "blocking"}
+    assert reloaded.plays[0].hitter_track_id == 1

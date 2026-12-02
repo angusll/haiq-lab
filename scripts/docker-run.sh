@@ -7,15 +7,15 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 USE_GPU=false
 FORCE_BUILD=false
 DETACH=false
-PORT="${VBALL_PORT:-8081}"
+PORT="${HAIQ_PORT:-${VBALL_PORT:-8081}}"
 VIDEOS_DIR=""
-DEVICE_OVERRIDE="${VBALL_DEVICE:-}"
+DEVICE_OVERRIDE="${HAIQ_DEVICE:-${VBALL_DEVICE:-}}"
 
 usage() {
     cat <<'EOF'
 Usage: ./scripts/docker-run.sh [OPTIONS]
 
-Build and run VBall Analyser in Docker (CPU by default, NVIDIA GPU with --gpu).
+Build and run HaiQ Lab in Docker (CPU by default, NVIDIA GPU with --gpu).
 
 Options:
   --gpu                 Enable NVIDIA GPU support (--build-arg GPU=true and --gpus all)
@@ -23,7 +23,7 @@ Options:
   -d, --detach          Run container in detached background mode
   -p, --port PORT       Host port to expose the studio on (default: 8081)
   -v, --videos-dir DIR  Host directory to mount read-only at /videos for local loading
-  --device DEVICE       Override VBALL_DEVICE inside the container (e.g. cuda:0, cpu)
+  --device DEVICE       Override HAIQ_DEVICE inside the container (e.g. cuda:0, cpu)
   -h, --help            Show this help message
 EOF
 }
@@ -77,9 +77,9 @@ if [[ -n "$VIDEOS_DIR" && ! -d "$VIDEOS_DIR" ]]; then
 fi
 
 if [[ "$USE_GPU" == "true" ]]; then
-    IMAGE_TAG="vball-analyser:gpu"
+    IMAGE_TAG="haiq-lab:gpu"
 else
-    IMAGE_TAG="vball-analyser:cpu"
+    IMAGE_TAG="haiq-lab:cpu"
 fi
 
 mkdir -p "${PROJECT_ROOT}/data" "${PROJECT_ROOT}/models"
@@ -94,7 +94,7 @@ fi
 
 RUN_ARGS=(
     --rm
-    --name vball-analyser
+    --name haiq-lab
     --user "$(id -u):$(id -g)"
     -p "127.0.0.1:${PORT}:8081"
     -v "${PROJECT_ROOT}/data:/app/data"
@@ -110,7 +110,7 @@ if [[ "$USE_GPU" == "true" ]]; then
 fi
 
 if [[ -n "$DEVICE_OVERRIDE" ]]; then
-    RUN_ARGS+=(-e "VBALL_DEVICE=${DEVICE_OVERRIDE}")
+    RUN_ARGS+=(-e "HAIQ_DEVICE=${DEVICE_OVERRIDE}")
 fi
 
 if [[ -n "$VIDEOS_DIR" ]]; then

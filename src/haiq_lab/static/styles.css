@@ -610,6 +610,245 @@ body {
   font-weight: 600;
 }
 
+.cal-scale-badge.is-calibrated.quality-good {
+  border-color: rgba(74, 222, 128, 0.42);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.cal-scale-badge.is-calibrated.quality-fair {
+  border-color: rgba(234, 179, 8, 0.45);
+  background: var(--gold-soft);
+  color: #fde047;
+}
+
+.cal-scale-badge.is-calibrated.quality-check {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.btn.cta-calibrate {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #06131f;
+  font-weight: 650;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28), 0 4px 12px rgba(56, 189, 248, 0.18);
+}
+
+.btn.cta-calibrate:hover:not(:disabled) {
+  background: #7dd3fc;
+  border-color: #7dd3fc;
+}
+
+.calibration-dock {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.7rem;
+  background: var(--bg-1);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  border-radius: var(--radius-md);
+}
+
+.serve-player-slot .calibration-dock {
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--bg-0);
+}
+
+.cal-dock-guide {
+  flex-shrink: 0;
+  padding: 0.15rem 0.25rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.cal-guide-svg {
+  width: 96px;
+  height: 62px;
+  display: block;
+}
+
+.cal-guide-dot {
+  fill: var(--bg-2);
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+  transition: fill 120ms ease, stroke 120ms ease;
+}
+
+.cal-guide-dot.is-optional {
+  stroke-dasharray: 1.5 1.5;
+  opacity: 0.65;
+}
+
+.cal-guide-dot.is-placed {
+  fill: var(--cyan);
+  stroke: #090d16;
+  opacity: 1;
+}
+
+.cal-guide-dot.is-placed[data-landmark-key^="net_"] {
+  fill: var(--green);
+}
+
+.cal-guide-dot.is-placed.is-optional {
+  fill: var(--violet);
+}
+
+.cal-guide-dot.is-active {
+  fill: #facc15;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  opacity: 1;
+}
+
+.cal-dock-main {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cal-dock-prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.cal-phase-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--gold-soft);
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  color: #fde047;
+  white-space: nowrap;
+}
+
+.cal-phase-badge.is-adjust {
+  background: var(--cyan-soft);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: var(--cyan);
+}
+
+.cal-phase-badge.is-error {
+  background: var(--rose-soft);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.cal-dock-prompt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.cal-dock-telemetry-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  flex-wrap: wrap;
+}
+
+.cal-quality-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 21px;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.69rem;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  color: var(--text-2);
+}
+
+.cal-quality-pill.quality-good {
+  border-color: rgba(74, 222, 128, 0.42);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.cal-quality-pill.quality-fair {
+  border-color: rgba(234, 179, 8, 0.45);
+  background: var(--gold-soft);
+  color: #fde047;
+}
+
+.cal-quality-pill.quality-check {
+  border-color: rgba(248, 113, 113, 0.48);
+  background: var(--rose-soft);
+  color: #fecaca;
+}
+
+.cal-pose-readout {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+  color: var(--text-2);
+}
+
+.cal-optional-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-wrap: wrap;
+}
+
+.cal-optional-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.cal-optional-pill {
+  height: 22px;
+  padding: 0 0.45rem;
+  font-size: 0.69rem;
+}
+
+.cal-optional-pill.active {
+  border-color: rgba(192, 132, 252, 0.45);
+  background: var(--violet-soft);
+  color: #e9d5ff;
+}
+
+.cal-optional-pill.is-waiting {
+  border-color: rgba(234, 179, 8, 0.55);
+  background: var(--gold-soft);
+  color: #fde047;
+}
+
+.cal-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.cal-dock-net-select {
+  height: 26px;
+  min-width: 118px;
+  font-size: 0.72rem;
+}
+
 .mode-status {
   display: flex;
   align-items: center;
@@ -915,11 +1154,22 @@ body {
   top: 0;
   bottom: 0;
   width: 12px;
-  background: rgb(250, 204, 21);
   border-radius: 3px;
   cursor: ew-resize;
   pointer-events: auto;
   touch-action: none;
+}
+
+.range-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-50%);
+  background: rgb(250, 204, 21);
+  border-radius: 2px;
 }
 
 .range-handle-start {
@@ -930,9 +1180,54 @@ body {
   right: -6px;
 }
 
+.range-band.is-pending {
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.range-band.is-pending::before,
+.range-band.is-pending .range-handle {
+  pointer-events: none;
+}
+
 .range-handle:focus-visible {
   outline: 2px solid var(--text-1);
   outline-offset: 1px;
+}
+
+.timeline-thumb {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: clamp(84px, calc(7px + (100% - 14px) * var(--x, 0)), calc(100% - 84px));
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-0);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.timeline-thumb[hidden] {
+  display: none;
+}
+
+.timeline-thumb canvas {
+  display: block;
+  width: 160px;
+  height: auto;
+  border-radius: 4px;
+  background: #000;
+}
+
+.timeline-thumb span {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
 }
 
 .range-controls {

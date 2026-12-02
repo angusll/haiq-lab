@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser import video_io
-from vball_analyser.video_io import (
+from haiq_lab import video_io
+from haiq_lab.video_io import (
     NVDEC_MIN_FRAMES,
     ensure_web_playable_mp4,
     extract_keyframe_jpeg,
@@ -212,7 +212,7 @@ def test_normalize_ranges_merges_touching() -> None:
 
 
 def test_analysis_session_without_analysed_ranges_loads() -> None:
-    from vball_analyser.models import AnalysisSession, TimeRange
+    from haiq_lab.models import AnalysisSession, TimeRange
 
     sess = AnalysisSession.model_validate(
         {

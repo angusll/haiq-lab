@@ -80,7 +80,7 @@ jobs:
           context: .
           file: Dockerfile
           load: true
-          tags: vball-analyser:ci
+          tags: haiq-lab:ci
           build-args: GPU=false
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -96,7 +96,7 @@ jobs:
           }
           trap cleanup EXIT
 
-          CID="$(docker run -d -p 127.0.0.1:8081:8081 vball-analyser:ci)"
+          CID="$(docker run -d -p 127.0.0.1:8081:8081 haiq-lab:ci)"
 
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8081/static/styles.css >/dev/null; then

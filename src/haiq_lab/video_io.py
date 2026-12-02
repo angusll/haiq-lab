@@ -13,7 +13,7 @@ import av
 import cv2
 import numpy as np
 
-from vball_analyser.models import VideoMetadata
+from haiq_lab.models import VideoMetadata
 
 logger = logging.getLogger(__name__)
 

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from tests.conftest import make_synthetic_baseline_video
-from vball_analyser.models import (
+from haiq_lab.models import (
     BallDetection,
     CourtCalibration,
     NetCalibration,
@@ -18,8 +18,8 @@ from vball_analyser.models import (
     PoseFrame,
     VideoMetadata,
 )
-from vball_analyser.serve_detector import PRE_SERVE_OFFSET_S, detect_serve_events, extract_foot_point
-from vball_analyser.serve_geometry import compute_court_homography, project_court_to_image
+from haiq_lab.serve_detector import PRE_SERVE_OFFSET_S, detect_serve_events, extract_foot_point
+from haiq_lab.serve_geometry import compute_court_homography, project_court_to_image
 
 
 def _test_calibration() -> CourtCalibration:
@@ -72,6 +72,23 @@ class FakeServePredictor:
         return self.detect_balls(frames, calibration), []
 
 
+@pytest.fixture(scope="module")
+def dummy_video_factory(tmp_path_factory: pytest.TempPathFactory):
+    """Cache synthetic dummy videos by (duration_s, fps) for FakeServePredictor tests."""
+    cache: dict[tuple[float, int], Path] = {}
+    root = tmp_path_factory.mktemp("serve_dummy")
+
+    def _get(duration_s: float, fps: int = 15) -> Path:
+        key = (duration_s, fps)
+        if key not in cache:
+            p = root / f"dummy_{duration_s:.1f}s_{fps}fps.mp4"
+            make_synthetic_baseline_video(p, duration_s=duration_s, fps=fps)
+            cache[key] = p
+        return cache[key]
+
+    return _get
+
+
 def test_extract_foot_point_uses_ankles_or_bbox_fallback() -> None:
     pf = _make_pose_frame(0, 0.0, 400.0, 500.0)
     assert extract_foot_point(pf) == pytest.approx((400.0, 500.0), abs=1e-2)
@@ -81,11 +98,10 @@ def test_extract_foot_point_uses_ankles_or_bbox_fallback() -> None:
     assert extract_foot_point(pf_fallback) == pytest.approx((400.0, 510.0), abs=1e-2)
 
 
-def test_detects_played_serve_in_seam_and_ignores_subsequent_set(tmp_path: Path) -> None:
-    video_path = tmp_path / "serve_rally.mp4"
+def test_detects_played_serve_in_seam_and_ignores_subsequent_set(dummy_video_factory) -> None:
     fps = 15.0
     duration_s = 6.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
 
@@ -161,11 +177,10 @@ def test_detects_played_serve_in_seam_and_ignores_subsequent_set(tmp_path: Path)
     assert ev.server_name == "#7"
 
 
-def test_detects_unplayed_ace_and_out_long(tmp_path: Path) -> None:
-    video_path = tmp_path / "unplayed.mp4"
+def test_detects_unplayed_ace_and_out_long(dummy_video_factory) -> None:
     fps = 15.0
     duration_s = 7.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
 
@@ -224,24 +239,22 @@ def test_detects_unplayed_ace_and_out_long(tmp_path: Path) -> None:
     meta = VideoMetadata(width=1056, height=576, fps=fps, frame_count=int(fps * duration_s), duration_s=duration_s, codec="h264")
     events = detect_serve_events(video_path, cal, FakeServePredictor(balls, []), meta)
     assert len(events) == 2
-    assert events[0].result == "ace" and events[0].zone == "Zone 1"
-    assert events[1].result == "out" and events[1].zone == "Out Long"
+    assert events[0].result == "ace" and events[0].zone == "Zone 1" and events[0].receive_score == 0
+    assert events[1].result == "out" and events[1].zone == "Out Long" and events[1].receive_score is None
 
 
-def test_empty_video_returns_no_serves(tmp_path: Path) -> None:
-    video_path = tmp_path / "empty.mp4"
-    make_synthetic_baseline_video(video_path, duration_s=2.0, fps=15)
+def test_empty_video_returns_no_serves(dummy_video_factory) -> None:
+    video_path = dummy_video_factory(2.0, 15)
     cal = _test_calibration()
     meta = VideoMetadata(width=1056, height=576, fps=15.0, frame_count=30, duration_s=2.0, codec="h264")
     events = detect_serve_events(video_path, cal, FakeServePredictor([], []), meta)
     assert events == []
 
 
-def test_ignores_high_net_spike_after_refractory_gap(tmp_path: Path) -> None:
-    video_path = tmp_path / "rally_late_spike.mp4"
+def test_ignores_high_net_spike_after_refractory_gap(dummy_video_factory) -> None:
     fps = 15.0
     duration_s = 7.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
     land_px = project_court_to_image(H_inv, 4.5, 6.0)
@@ -269,11 +282,10 @@ def test_ignores_high_net_spike_after_refractory_gap(tmp_path: Path) -> None:
     assert events[0].timestamp_s is not None and abs(events[0].timestamp_s - 1.6) < 0.25
 
 
-def test_long_clip_coarse_scan_handles_missed_frame(tmp_path: Path) -> None:
-    video_path = tmp_path / "long_clip.mp4"
+def test_long_clip_coarse_scan_handles_missed_frame(dummy_video_factory) -> None:
     fps = 15.0
     duration_s = 22.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
     land_px = project_court_to_image(H_inv, 7.2, 6.2)
@@ -295,47 +307,10 @@ def test_long_clip_coarse_scan_handles_missed_frame(tmp_path: Path) -> None:
     assert events[0].zone == "Zone 1"
 
 
-def test_stops_detection_after_first_serve_and_receive_during_ongoing_rally(tmp_path: Path) -> None:
-    video_path = tmp_path / "long_rally.mp4"
-    fps = 15.0
-    duration_s = 9.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
-    cal = _test_calibration()
-    _H, H_inv = compute_court_homography(cal)
-    p2_px = project_court_to_image(H_inv, 4.5, 6.2)
-
-    n_frames = int(fps * duration_s)
-    p2_frames = [_make_pose_frame(i, round(i / fps, 4), p2_px[0], p2_px[1]) for i in range(n_frames)]
-    balls: list[BallDetection] = []
-
-    # First serve & receive at t=1.6s (frame 24)
-    for i in range(10, 25):
-        u = (i - 10) / 14.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=p2_px[0], y=150.0 + u * (310.0 - 150.0), conf=0.9))
-    for i in range(25, 33):
-        u = (i - 24) / 8.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=p2_px[0], y=310.0 - u * 140.0, conf=0.9))
-
-    # Ongoing rally free-ball / dig 4s later at t=5.6s (frame 84) -> must NOT be logged as a 2nd serve
-    for i in range(70, 85):
-        u = (i - 70) / 14.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=p2_px[0], y=150.0 + u * (320.0 - 150.0), conf=0.9))
-    for i in range(85, 92):
-        u = (i - 84) / 7.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=p2_px[0], y=320.0 - u * 120.0, conf=0.9))
-
-    tracks = [PlayerTrack(track_id=2, court_side="attacking", frames=p2_frames)]
-    meta = VideoMetadata(width=1056, height=576, fps=fps, frame_count=n_frames, duration_s=duration_s, codec="h264")
-    events = detect_serve_events(video_path, cal, FakeServePredictor(balls, tracks), meta)
-    assert len(events) == 1
-    assert events[0].timestamp_s is not None and abs(events[0].timestamp_s - 1.6) < 0.25
-
-
-def test_multi_serve_short_clip_detects_both_serves(tmp_path: Path) -> None:
-    video_path = tmp_path / "multi_serve_drill.mp4"
+def test_multi_serve_short_clip_detects_both_serves(dummy_video_factory) -> None:
     fps = 15.0
     duration_s = 14.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
     p1_px = project_court_to_image(H_inv, 2.0, 6.2)
@@ -374,17 +349,15 @@ def test_multi_serve_short_clip_detects_both_serves(tmp_path: Path) -> None:
 
 
 def _build_receive_pass_scenario(
-    tmp_path: Path,
-    filename: str,
+    dummy_video_factory,
     setter_court_xy: tuple[float, float] | None,
     *,
     overpass_to_blocker: bool = False,
 ) -> tuple[Path, CourtCalibration, FakeServePredictor, VideoMetadata]:
     """Build a synthetic video + ball/track script with 3 passers and an optional setter or overpass."""
-    video_path = tmp_path / filename
     fps = 15.0
     duration_s = 6.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
 
@@ -510,9 +483,9 @@ def _build_receive_pass_scenario(
     return video_path, cal, FakeServePredictor(balls, tracks), meta
 
 
-def test_receive_perfect_pass_to_setter_scores_3(tmp_path: Path) -> None:
+def test_receive_perfect_pass_to_setter_scores_3(dummy_video_factory) -> None:
     video_path, cal, predictor, meta = _build_receive_pass_scenario(
-        tmp_path, "perfect_pass.mp4", setter_court_xy=(6.2, 1.0)
+        dummy_video_factory, setter_court_xy=(6.2, 1.0)
     )
     events = detect_serve_events(video_path, cal, predictor, meta)
     assert len(events) == 1
@@ -534,10 +507,10 @@ def test_receive_perfect_pass_to_setter_scores_3(tmp_path: Path) -> None:
     ],
 )
 def test_receive_off_target_passes_score_2_and_1(
-    tmp_path: Path, setter_xy: tuple[float, float], expected_score: int
+    dummy_video_factory, setter_xy: tuple[float, float], expected_score: int
 ) -> None:
     video_path, cal, predictor, meta = _build_receive_pass_scenario(
-        tmp_path, f"pass_{expected_score}.mp4", setter_court_xy=setter_xy
+        dummy_video_factory, setter_court_xy=setter_xy
     )
     events = detect_serve_events(video_path, cal, predictor, meta)
     assert len(events) == 1
@@ -548,9 +521,9 @@ def test_receive_off_target_passes_score_2_and_1(
     assert ev.pass_y_m == pytest.approx(setter_xy[1], abs=0.15)
 
 
-def test_receive_overpass_to_blocker_scores_0(tmp_path: Path) -> None:
+def test_receive_overpass_to_blocker_scores_0(dummy_video_factory) -> None:
     video_path, cal, predictor, meta = _build_receive_pass_scenario(
-        tmp_path, "overpass.mp4", setter_court_xy=None, overpass_to_blocker=True
+        dummy_video_factory, setter_court_xy=None, overpass_to_blocker=True
     )
     events = detect_serve_events(video_path, cal, predictor, meta)
     assert len(events) == 1
@@ -562,40 +535,9 @@ def test_receive_overpass_to_blocker_scores_0(tmp_path: Path) -> None:
     assert ev.pass_y_m is None
 
 
-def test_receive_ace_scores_0_and_out_is_none(tmp_path: Path) -> None:
-    video_path = tmp_path / "ace_and_out_scores.mp4"
-    fps = 15.0
-    duration_s = 7.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
-    cal = _test_calibration()
-    _H, H_inv = compute_court_homography(cal)
-
-    ace_px = project_court_to_image(H_inv, 7.5, 6.0)
-    out_px = project_court_to_image(H_inv, 4.5, 9.8)
-    balls: list[BallDetection] = []
-    for i in range(10, 25):
-        u = (i - 10) / 14.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=ace_px[0], y=160.0 + u * (ace_px[1] - 160.0), conf=0.9))
-    for i in range(25, 31):
-        u = (i - 24) / 6.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=ace_px[0], y=ace_px[1] - u * 70.0, conf=0.9))
-    for i in range(68, 83):
-        u = (i - 68) / 14.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=out_px[0], y=160.0 + u * (out_px[1] - 160.0), conf=0.9))
-    for i in range(83, 89):
-        u = (i - 82) / 6.0
-        balls.append(BallDetection(frame_idx=i, timestamp_s=round(i / fps, 4), x=out_px[0], y=out_px[1] - u * 70.0, conf=0.9))
-
-    meta = VideoMetadata(width=1056, height=576, fps=fps, frame_count=int(fps * duration_s), duration_s=duration_s, codec="h264")
-    events = detect_serve_events(video_path, cal, FakeServePredictor(balls, []), meta)
-    assert len(events) == 2
-    assert events[0].result == "ace" and events[0].receive_score == 0
-    assert events[1].result == "out" and events[1].receive_score is None
-
-
-def test_receive_shank_without_setter_contact_scores_0(tmp_path: Path) -> None:
+def test_receive_shank_without_setter_contact_scores_0(dummy_video_factory) -> None:
     video_path, cal, predictor, meta = _build_receive_pass_scenario(
-        tmp_path, "shank.mp4", setter_court_xy=None, overpass_to_blocker=False
+        dummy_video_factory, setter_court_xy=None, overpass_to_blocker=False
     )
     events = detect_serve_events(video_path, cal, predictor, meta)
     assert len(events) == 1
@@ -607,13 +549,12 @@ def test_receive_shank_without_setter_contact_scores_0(tmp_path: Path) -> None:
     assert ev.pass_y_m is None
 
 
-def test_filters_stationary_background_fp_and_ignores_bystander_during_rising_pass(tmp_path: Path) -> None:
+def test_filters_stationary_background_fp_and_ignores_bystander_during_rising_pass(dummy_video_factory) -> None:
     """Stationary gym-wall FPs must not create fake serves, and rising passes must not lock onto bystanders."""
     video_path, cal, base_predictor, meta = _build_receive_pass_scenario(
-        tmp_path, "static_fp_bystander.mp4", setter_court_xy=(5.5, 1.2)
+        dummy_video_factory, setter_court_xy=(5.5, 1.2)
     )
     _H, H_inv = compute_court_homography(cal)
-    p1_px = project_court_to_image(H_inv, 1.8, 6.2)
 
     # Inject a stationary false-positive wall light on frames 0..24 (higher conf than early noise, spanning >0.8s)
     noisy_balls = list(base_predictor._balls)
@@ -641,12 +582,11 @@ def test_filters_stationary_background_fp_and_ignores_bystander_during_rising_pa
     assert ev.pass_y_m == pytest.approx(1.2, abs=0.2)
 
 
-def test_continuous_long_rally_beyond_cooldown_does_not_double_record(tmp_path: Path) -> None:
-    """An ongoing rally (>6s after serve #1 with continuous ball flight and no dead-ball gap) logs only 1 serve."""
-    video_path = tmp_path / "long_rally_single_serve.mp4"
+def test_continuous_long_rally_beyond_cooldown_does_not_double_record(dummy_video_factory) -> None:
+    """An ongoing rally (both within and beyond the 6s cooldown with no dead-ball gap) logs only 1 serve."""
     fps = 15.0
     duration_s = 12.0
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
     p2_px = project_court_to_image(H_inv, 4.5, 6.2)
@@ -699,7 +639,7 @@ class _RecordingServePredictor(FakeServePredictor):
 
 @pytest.fixture(scope="module")
 def long_serve_clip(tmp_path_factory) -> tuple[Path, VideoMetadata]:
-    from vball_analyser.video_io import probe_video
+    from haiq_lab.video_io import probe_video
 
     path = tmp_path_factory.mktemp("serve_long") / "long.mp4"
     make_synthetic_baseline_video(path, duration_s=30.0, fps=10)
@@ -707,7 +647,7 @@ def long_serve_clip(tmp_path_factory) -> tuple[Path, VideoMetadata]:
 
 
 def test_candidate_windows_only_scan_inside_ranges(long_serve_clip) -> None:
-    from vball_analyser.serve_detector import _extract_candidate_windows
+    from haiq_lab.serve_detector import _extract_candidate_windows
 
     path, meta = long_serve_clip
     net_cal = NetCalibration(left_point=Point2D(x=200.0, y=300.0), right_point=Point2D(x=1000.0, y=300.0))
@@ -718,7 +658,7 @@ def test_candidate_windows_only_scan_inside_ranges(long_serve_clip) -> None:
 
 
 def test_candidate_windows_short_range_returns_range(long_serve_clip) -> None:
-    from vball_analyser.serve_detector import _extract_candidate_windows
+    from haiq_lab.serve_detector import _extract_candidate_windows
 
     path, meta = long_serve_clip
     net_cal = NetCalibration(left_point=Point2D(x=200.0, y=300.0), right_point=Point2D(x=1000.0, y=300.0))
@@ -737,18 +677,16 @@ def test_detect_serve_events_forwards_ranges(long_serve_clip) -> None:
 
 
 def _build_movement_scenario(
-    tmp_path: Path,
-    filename: str,
+    dummy_video_factory,
     *,
     p2_first_t: float,
     move_start_t: float,
     ball_dx_px: float,
 ) -> tuple[Path, CourtCalibration, FakeServePredictor, VideoMetadata]:
     """P2 stands at (4.5, 6.5), moves from move_start_t to receive at (3.1, 5.3) at t_land=2.2s (frame 33)."""
-    video_path = tmp_path / filename
     fps = 15.0
     duration_s = 6.5
-    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    video_path = dummy_video_factory(duration_s, int(fps))
     cal = _test_calibration()
     _H, H_inv = compute_court_homography(cal)
 
@@ -796,10 +734,10 @@ def _build_movement_scenario(
     return video_path, cal, FakeServePredictor(balls, tracks), meta
 
 
-def test_pre_serve_140ms_lookback_movement_vector_and_body_alignment(tmp_path: Path) -> None:
+def test_pre_serve_140ms_lookback_movement_vector_and_body_alignment(dummy_video_factory) -> None:
     assert PRE_SERVE_OFFSET_S == pytest.approx(1.40)
     video_path, cal, predictor, meta = _build_movement_scenario(
-        tmp_path, "movement.mp4", p2_first_t=0.0, move_start_t=1.3, ball_dx_px=45.0
+        dummy_video_factory, p2_first_t=0.0, move_start_t=1.3, ball_dx_px=45.0
     )
     events = detect_serve_events(video_path, cal, predictor, meta)
     assert len(events) == 1
@@ -818,10 +756,10 @@ def test_pre_serve_140ms_lookback_movement_vector_and_body_alignment(tmp_path: P
     assert ev.contact_alignment == "outside"
 
 
-def test_late_entering_receiver_track_fallback_and_unmeasured_short_track(tmp_path: Path) -> None:
+def test_late_entering_receiver_track_fallback_and_unmeasured_short_track(dummy_video_factory) -> None:
     # (a) Track enters at t_land - 0.80s, before it starts moving: its earliest frame is the stance
     video_path, cal, predictor, meta = _build_movement_scenario(
-        tmp_path, "late_a.mp4", p2_first_t=1.4, move_start_t=1.6, ball_dx_px=0.0
+        dummy_video_factory, p2_first_t=1.4, move_start_t=1.6, ball_dx_px=0.0
     )
     events = detect_serve_events(video_path, cal, predictor, meta)
     assert len(events) == 1
@@ -832,7 +770,7 @@ def test_late_entering_receiver_track_fallback_and_unmeasured_short_track(tmp_pa
 
     # (b) Track enters only at t_land - 0.20s (< 0.45s): movement is unmeasured, never 0.0
     video_path, cal, predictor, meta = _build_movement_scenario(
-        tmp_path, "late_b.mp4", p2_first_t=2.0, move_start_t=1.6, ball_dx_px=0.0
+        dummy_video_factory, p2_first_t=2.0, move_start_t=1.6, ball_dx_px=0.0
     )
     events = detect_serve_events(video_path, cal, predictor, meta)
     assert len(events) == 1
@@ -843,3 +781,245 @@ def test_late_entering_receiver_track_fallback_and_unmeasured_short_track(tmp_pa
     assert ev.move_dx_m is None and ev.move_dy_m is None
     assert ev.move_distance_m is None
     assert ev.slot_label is not None
+
+
+def _make_steep_corner_camera() -> tuple["CameraCalibration", CourtCalibration]:
+    from haiq_lab.camera_calibration import REQUIRED_LANDMARK_KEYS, landmark_world_point, solve_camera_calibration
+    from haiq_lab.models import CalibrationLandmark
+    from haiq_lab.serve_geometry import court_calibration_from_camera
+
+    width, height, f_px = 1280, 720, 850.0
+    c_w = np.array([13.0, -8.5, 3.0], dtype=np.float64)
+    tgt = np.array([4.5, -0.5, 1.2], dtype=np.float64)
+    fwd = tgt - c_w
+    fwd /= np.linalg.norm(fwd)
+    right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
+    right /= np.linalg.norm(right)
+    down = np.cross(fwd, right)
+    r_mat = np.vstack([right, down, fwd])
+    t_vec = -r_mat @ c_w
+    k_mat = np.array([[f_px, 0.0, width / 2.0], [0.0, f_px, height / 2.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+
+    lms: list[CalibrationLandmark] = []
+    for key in REQUIRED_LANDMARK_KEYS:
+        xm, ym, zm = landmark_world_point(key, 2.43)
+        p_cam = r_mat @ np.array([xm, -ym, zm], dtype=np.float64) + t_vec
+        uv = k_mat @ (p_cam / p_cam[2])
+        lms.append(CalibrationLandmark(key=key, x=float(uv[0]), y=float(uv[1])))
+    cam = solve_camera_calibration(lms, width, height, net_height_m=2.43)
+    return cam, court_calibration_from_camera(cam)
+
+
+def test_steep_corner_camera_3d_reclassifies_blocker_and_keeps_near_front_row(tmp_path: Path) -> None:
+    from haiq_lab.biomechanics import classify_court_sides
+    from haiq_lab.camera_calibration import project_world_to_image
+    from haiq_lab.serve_detector import (
+        _proxy_net_calibration,
+        _reclassify_tracks_with_homography,
+    )
+
+    cam, cal = _make_steep_corner_camera()
+    H, _H_inv = compute_court_homography(cal)
+    net_center_y = 0.5 * (cal.front_left.y + cal.front_right.y)
+    net_cal = _proxy_net_calibration(cal)
+
+    # Near-side front-row passer/receiver on the left has foot_y < scalar net_center_y
+    near_front_px = project_world_to_image(cam, 1.2, 2.0, 0.0)
+    near_setter_px = project_world_to_image(cam, 2.2, 1.0, 0.0)
+    near_deep_px = project_world_to_image(cam, 7.2, 6.2, 0.0)
+    # Far-side blocker on the right has foot_y > scalar net_center_y and 2D track_poses calls it "attacking"
+    far_blocker_px = project_world_to_image(cam, 7.5, -0.6, 0.0)
+    assert near_front_px is not None and near_setter_px is not None
+    assert near_deep_px is not None and far_blocker_px is not None
+    assert near_front_px[1] < net_center_y
+    assert near_setter_px[1] < net_center_y
+    assert far_blocker_px[1] > net_center_y
+
+    # Direct reclassification check: far blocker & above-horizon tracks -> "blocking", near front-row -> "attacking"
+    probe_tracks = [
+        PlayerTrack(track_id=1, court_side="blocking", frames=[_make_pose_frame(0, 0.0, *near_front_px)]),
+        PlayerTrack(track_id=2, court_side="attacking", frames=[_make_pose_frame(0, 0.0, *far_blocker_px)]),
+        PlayerTrack(track_id=3, court_side="attacking", frames=[_make_pose_frame(0, 0.0, 640.0, 10.0, height=50.0)]),
+    ]
+    assert classify_court_sides([probe_tracks[1]], net_cal)[0].court_side == "attacking"
+    reclass = {t.track_id: t.court_side for t in _reclassify_tracks_with_homography(probe_tracks, H)}
+    assert reclass == {1: "attacking", 2: "blocking", 3: "blocking"}
+
+    # Full detect_serve_events scenario with 2D-misclassified tracks (mirrors YoloGpuPredictor.track_poses)
+    video_path = tmp_path / "steep_corner_serves.mp4"
+    fps = 15.0
+    duration_s = 17.0
+    make_synthetic_baseline_video(video_path, duration_s=duration_s, fps=int(fps))
+    n_frames = int(fps * duration_s)
+
+    raw_tracks = [
+        PlayerTrack(
+            track_id=1,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), near_front_px[0], near_front_px[1]) for i in range(n_frames)],
+        ),
+        PlayerTrack(
+            track_id=2,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), near_setter_px[0], near_setter_px[1]) for i in range(n_frames)],
+        ),
+        PlayerTrack(
+            track_id=3,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), near_deep_px[0], near_deep_px[1]) for i in range(n_frames)],
+        ),
+        PlayerTrack(
+            track_id=99,
+            court_side="attacking",
+            frames=[_make_pose_frame(i, round(i / fps, 4), far_blocker_px[0], far_blocker_px[1], height=130.0) for i in range(n_frames)],
+        ),
+    ]
+    # Simulate 2D track_poses misclassification (far blocker stays "attacking")
+    tracks_2d = classify_court_sides(raw_tracks, net_cal)
+    assert next(t for t in tracks_2d if t.track_id == 99).court_side == "attacking"
+
+    balls: list[BallDetection] = []
+    # Serve 1 (frames 10..24, t=1.6s): received by near_front_px (foot_y < net_center_y), passed to near_setter_px (foot_y < net_center_y)
+    recv_y = near_front_px[1] - 75.0
+    setter_y = near_setter_px[1] - 75.0
+    for i in range(10, 25):
+        u = (i - 10) / 14.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=700.0 + u * (near_front_px[0] - 700.0),
+                y=120.0 + u * (recv_y - 120.0),
+                conf=0.9,
+            )
+        )
+    apex_x = 0.5 * (near_front_px[0] + near_setter_px[0])
+    for i in range(25, 33):
+        u = (i - 24) / 8.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=near_front_px[0] + u * (apex_x - near_front_px[0]),
+                y=recv_y + u * (140.0 - recv_y),
+                conf=0.9,
+            )
+        )
+    for i in range(33, 41):
+        u = (i - 32) / 8.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=apex_x + u * (near_setter_px[0] - apex_x),
+                y=140.0 + u * (setter_y - 140.0),
+                conf=0.9,
+            )
+        )
+    for i in range(41, 46):
+        u = (i - 40) / 5.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=near_setter_px[0],
+                y=setter_y - u * 70.0,
+                conf=0.9,
+            )
+        )
+
+    # Serve 2 after dead-ball break (frames 125..140, t=9.33s): received by near_front_px and overpassed to far_blocker_px
+    for i in range(125, 141):
+        u = (i - 125) / 15.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=700.0 + u * (near_front_px[0] - 700.0),
+                y=120.0 + u * (recv_y - 120.0),
+                conf=0.9,
+            )
+        )
+    for i in range(141, 150):
+        u = (i - 140) / 9.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=near_front_px[0] + u * (far_blocker_px[0] - near_front_px[0]),
+                y=recv_y + u * (110.0 - recv_y),
+                conf=0.9,
+            )
+        )
+    blocker_reach_y = far_blocker_px[1] - 90.0
+    for i in range(150, 157):
+        u = (i - 149) / 7.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=far_blocker_px[0],
+                y=110.0 + u * (blocker_reach_y - 110.0),
+                conf=0.9,
+            )
+        )
+
+    # Serve 3 after dead-ball break (frames 235..248, t=16.53s): unplayed floor ace at near_front_px (y < net_center_y - 15)
+    # Use a bounce away from any player bbox -> (1.2, 4.2) on the left where y is still < net_center_y - 15
+    ace_px = project_world_to_image(cam, 1.0, 1.5, 0.0)
+    assert ace_px is not None and ace_px[1] < net_center_y - 15.0
+    # Move track 1 out of frame before Serve 3 so ace_px is unplayed
+    for fr_list in [tracks_2d[0].frames, tracks_2d[1].frames]:
+        fr_list[:] = [fr for fr in fr_list if fr.frame_idx < 215]
+    for i in range(235, 249):
+        u = (i - 235) / 13.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=700.0 + u * (ace_px[0] - 700.0),
+                y=120.0 + u * (ace_px[1] - 120.0),
+                conf=0.9,
+            )
+        )
+    for i in range(249, 255):
+        u = (i - 248) / 6.0
+        balls.append(
+            BallDetection(
+                frame_idx=i,
+                timestamp_s=round(i / fps, 4),
+                x=ace_px[0],
+                y=ace_px[1] - u * 70.0,
+                conf=0.9,
+            )
+        )
+
+    meta = VideoMetadata(width=1280, height=720, fps=fps, frame_count=n_frames, duration_s=duration_s, codec="h264")
+    events = detect_serve_events(video_path, cal, FakeServePredictor(balls, tracks_2d), meta)
+    assert len(events) == 3
+
+    # Event 1: near-side front-row player (foot_y < net_center_y) is NOT dropped and passes to near-left setter
+    ev1 = events[0]
+    assert ev1.result == "in"
+    assert ev1.zone == "Zone 4"
+    assert ev1.recv_foot_x_m == pytest.approx(1.2, abs=0.2)
+    assert ev1.recv_foot_y_m == pytest.approx(2.0, abs=0.2)
+    assert ev1.pre_passer_x_m == pytest.approx(1.2, abs=0.2)
+    assert ev1.pre_passer_y_m == pytest.approx(2.0, abs=0.2)
+    assert any(abs(p.y_m - 2.0) < 0.25 for p in ev1.passers_snapshot)
+    assert not any(p.y_m < 0.0 for p in ev1.passers_snapshot)
+    assert ev1.pass_x_m == pytest.approx(2.2, abs=0.2)
+    assert ev1.pass_y_m == pytest.approx(1.0, abs=0.2)
+
+    # Event 2: overpass into reclassified far-side blocker scores 0 (not treated as near-side setter)
+    ev2 = events[1]
+    assert ev2.result == "in"
+    assert ev2.receive_score == 0
+    assert ev2.pass_x_m is None
+
+    # Event 3: unplayed floor ace at near-left front court (land_ball.y < net_center_y - 15) is NOT dropped
+    ev3 = events[2]
+    assert ev3.result == "ace"
+    assert ev3.zone == "Zone 4"
+    assert ev3.x_m == pytest.approx(1.0, abs=0.15)
+    assert ev3.y_m == pytest.approx(1.5, abs=0.15)
