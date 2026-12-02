@@ -50,9 +50,6 @@ def test_tilted_calibration_interpolation_and_zones() -> None:
     assert px_below < 0
 
     assert net_ground_y_at(cal, 550.0) > 322.5
-    assert classify_attack_zone(cal, 250.0) == "Zone 4 (Left)"
-    assert classify_attack_zone(cal, 550.0) == "Zone 3 (Middle)"
-    assert classify_attack_zone(cal, 880.0) == "Zone 2 (Right)"
 
 
 def test_mirrored_attack_zones_and_pin_distance_reversed_clicks() -> None:

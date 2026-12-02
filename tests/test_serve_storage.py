@@ -145,6 +145,8 @@ def test_load_legacy_serve_session_json_without_receive_fields(tmp_path: Path) -
 
     loaded = store.load_session("srv_legacy01")
     assert loaded.setter_target == Point2D(x=6.0, y=0.8)
+    assert loaded.session_mode == "drill"
+    assert loaded.passers_roster == []
     assert len(loaded.serves) == 1
     ev = loaded.serves[0]
     assert ev.passer_label is None
@@ -153,6 +155,10 @@ def test_load_legacy_serve_session_json_without_receive_fields(tmp_path: Path) -
     assert ev.pass_distance_m is None
     assert ev.receive_score is None
     assert ev.receive_score_manual is False
+    assert ev.slot_label is None
+    assert ev.slot_label_manual is False
+    assert ev.move_distance_m is None
+    assert ev.contact_alignment is None
 
 
 def test_add_serve_receive_invariants_and_setter_target_recomputation(tmp_path: Path) -> None:

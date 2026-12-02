@@ -146,9 +146,11 @@ def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Pat
             headers={"X-CSRF-Token": csrf},
         )
         assert create_res.status_code == 200
-        sid = create_res.json()["session_id"]
-        assert create_res.json()["camera_calibration"] is None
-        assert create_res.json()["plays"] == []
+        create_body = create_res.json()
+        sid = create_body["session_id"]
+        assert create_body["camera_calibration"] is None
+        assert create_body["analysed_ranges"] is None
+        assert create_body["plays"] == []
 
         # Poll until web preparation reaches ready (no auto-analysis before calibration)
         sess = None
@@ -186,6 +188,7 @@ def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Pat
         r_rerun = client.post(f"/api/sessions/{sid}/rerun", headers={"X-CSRF-Token": csrf}, json={})
         assert r_rerun.status_code == 200
         assert r_rerun.json()["status"] == "queued"
+        assert r_rerun.json()["analysed_ranges"] == [[0.0, create_body["metadata"]["duration_s"]]]
         assert r_rerun.json()["calibration"]["is_manual"] is True
 
         sess = None
