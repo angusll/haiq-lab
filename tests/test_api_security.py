@@ -116,7 +116,10 @@ def test_end_to_end_local_workflow_range_calibration_hitter_export(tmp_path: Pat
             headers={"X-CSRF-Token": csrf},
         )
         assert create_res.status_code == 200
-        sid = create_res.json()["session_id"]
+        create_body = create_res.json()
+        assert create_body["status"] == "queued"
+        assert create_body["analysed_ranges"] == [[0.0, create_body["metadata"]["duration_s"]]]
+        sid = create_body["session_id"]
 
         # Poll until background pipeline reaches ready
         sess = None

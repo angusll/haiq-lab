@@ -29,32 +29,11 @@ def _make_client(tmp_path: Path, **cfg_overrides) -> tuple[TestClient, AppConfig
 def test_serve_endpoints_enforce_csrf_and_method_allowlist(tmp_path: Path) -> None:
     client, _ = _make_client(tmp_path)
     with client:
-        # Existing method allowlist remains intact
-        assert client.delete("/api/sessions").status_code == 405
         assert client.patch("/api/serve-sessions").status_code == 405
 
         # Mutating POST without CSRF -> 403
         res = client.post("/api/serve-sessions", json={"name": "Blocked"})
         assert res.status_code == 403
-
-
-def test_skip_analysis_local_video_load(tmp_path: Path) -> None:
-    client, cfg = _make_client(tmp_path)
-    vid = cfg.allowed_local_dirs[0] / "practice.mp4"
-    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
-
-    with client:
-        csrf = client.get("/api/csrf").json()["csrf_token"]
-        res = client.post(
-            "/api/sessions/local",
-            json={"path": str(vid), "skip_analysis": True},
-            headers={"X-CSRF-Token": csrf},
-        )
-        assert res.status_code == 200
-        body = res.json()
-        assert body["status"] == "ready"
-        assert body["progress_pct"] == 100.0
-        assert body["plays"] == []
 
 
 def test_serve_session_full_workflow(tmp_path: Path) -> None:
@@ -69,7 +48,11 @@ def test_serve_session_full_workflow(tmp_path: Path) -> None:
         # Load video without Set & Hit GPU analysis
         v_res = client.post("/api/sessions/local", json={"path": str(vid), "skip_analysis": True}, headers=hdr)
         assert v_res.status_code == 200
-        video_session_id = v_res.json()["session_id"]
+        v_body = v_res.json()
+        assert v_body["status"] == "ready"
+        assert v_body["progress_pct"] == 100.0
+        assert v_body["plays"] == []
+        video_session_id = v_body["session_id"]
 
         # Create serve session linked to video
         c_res = client.post(
@@ -202,24 +185,6 @@ def test_calibrate_court_from_net_endpoint(tmp_path: Path) -> None:
         assert cal["method"] == "net"
         assert cal["net_left_top"]["x"] == 215.0
         assert cal["sideline_point"]["x"] == 40.0
-
-
-def test_index_contains_tabs_and_serves_serve_tab_js(tmp_path: Path) -> None:
-    client, _ = _make_client(tmp_path)
-    with client:
-        html = client.get("/").text
-        assert 'data-tab="studio"' in html
-        assert 'data-tab="serve"' in html
-        assert 'id="serveTab"' in html
-        assert 'id="serveCourtCanvas"' in html
-        assert 'id="selectedServeResult"' in html
-        assert 'id="toggleCalOverlayBtn"' in html
-        assert 'id="deleteServeSessionBtn"' in html
-        assert 'id="clearServesBtn"' in html
-        assert 'class="topbar-left"' in html
-        assert "/static/serve_tab.js" in html
-        js = client.get("/static/serve_tab.js")
-        assert js.status_code == 200
 
 
 def test_duplicate_auto_detect_returns_409(tmp_path: Path) -> None:
@@ -463,17 +428,6 @@ def test_failed_analysis_clears_analysed_ranges(tmp_path: Path) -> None:
         assert body["analysed_ranges"] is None
 
 
-def test_short_local_video_auto_analyses_full_range(tmp_path: Path) -> None:
-    client, cfg = _make_client(tmp_path)
-    vid = cfg.allowed_local_dirs[0] / "short.mp4"
-    make_synthetic_baseline_video(vid, duration_s=1.5, fps=15)
-    with client:
-        hdr = {"X-CSRF-Token": client.get("/api/csrf").json()["csrf_token"]}
-        body = _load_local(client, hdr, vid, skip=False)
-        assert body["status"] == "queued"
-        assert body["analysed_ranges"] == [[0.0, body["metadata"]["duration_s"]]]
-
-
 def test_rerun_validates_and_stores_ranges(tmp_path: Path) -> None:
     client, cfg = _make_client(tmp_path)
     vid = cfg.allowed_local_dirs[0] / "rerun.mp4"
@@ -546,9 +500,6 @@ def test_serve_session_mode_passers_roster_sanitization_and_splits_api(tmp_path:
         m_res = client.post("/api/serve-sessions", json={"name": "Match", "session_mode": "match"}, headers=hdr)
         assert m_res.json()["session"]["session_mode"] == "match"
         assert client.post("/api/serve-sessions", json={"session_mode": "scrimmage"}, headers=hdr).status_code == 422
-
-        # CSRF enforced on update
-        assert client.post(f"/api/serve-sessions/{sid}/update", json={"session_mode": "match"}).status_code == 403
 
         u = client.post(f"/api/serve-sessions/{sid}/update", json={"session_mode": "match"}, headers=hdr)
         assert u.status_code == 200

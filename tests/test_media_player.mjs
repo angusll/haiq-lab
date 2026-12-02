@@ -613,7 +613,7 @@ test("dragging handles snaps to frames and keeps start before end", () => {
   loadLong(h);
   h.player.setRanges([{ start_s: 10, end_s: 50 }]);
   const band = h.rangeLayer.children[0];
-  const [startHandle, endHandle] = band.children;
+  const [startHandle] = band.children;
 
   startHandle.dispatch("pointerdown", ev({ clientX: 100 + 200 }));
   startHandle.dispatch("pointermove", ev({ clientX: 100 + 203.4 }));
@@ -625,7 +625,6 @@ test("dragging handles snaps to frames and keeps start before end", () => {
   s2.dispatch("pointermove", ev({ clientX: 100 + 900 }));
   s2.dispatch("pointerup", ev({ clientX: 100 + 900 }));
   assert.deepEqual(plain(h.player.getRanges()), [{ start_s: 49, end_s: 50 }]);
-  assert.ok(endHandle);
 });
 
 test("dragging a band body moves both ends within the video", () => {

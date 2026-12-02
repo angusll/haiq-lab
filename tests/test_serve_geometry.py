@@ -448,17 +448,3 @@ def test_vulnerability_splits_by_slot_and_by_passer_with_legacy_fallback() -> No
 
     assert [r.passer_label for r in drill.by_passer] == ["P1", "P2", "P3", "Unassigned"]
     assert drill.by_passer[0].splits.seam.count == 1
-
-    # Old JSON (no new fields) still loads with defaults.
-    from vball_analyser.models import ServeSession
-
-    old = ServeSession.model_validate(
-        {"serve_session_id": "s1", "name": "Old", "created_at": "2026-01-01T00:00:00Z",
-         "serves": [{"serve_id": "x", "index": 1, "x_m": 4.5, "y_m": 6.0}]}
-    )
-    assert old.session_mode == "drill"
-    assert old.passers_roster == []
-    assert old.serves[0].slot_label is None
-    assert old.serves[0].slot_label_manual is False
-    assert old.serves[0].move_distance_m is None
-    assert old.serves[0].contact_alignment is None

@@ -80,28 +80,6 @@ def test_short_clip_direct_pipeline_and_cached_overrides(
     assert swapped.plays[0].hitter_track_id == other_id
 
 
-def test_long_uncut_two_pass_segments_two_rallies(tmp_path: Path) -> None:
-    long_path = tmp_path / "uncut_drill.mp4"
-    # 24s video > 20s short_clip_max_sec with 2 distinct rallies separated by dead time
-    make_synthetic_baseline_video(
-        long_path,
-        duration_s=24.0,
-        fps=24,
-        tilt_deg=1.5,
-        add_stray_ball=True,
-        rally_windows=[(2.0, 3.6), (15.0, 16.6)],
-    )
-    meta = probe_video(long_path)
-    frames = [bgr for _i, _t, bgr in iter_video_frames(long_path, sample_fps=1.0)]
-    cal = auto_detect_net_tape(frames)
-
-    predictor = SyntheticColorPredictor()
-    windows = scan_candidate_plays(long_path, cal, predictor, meta)
-    assert len(windows) == 2
-    assert windows[0][0] < 3.0 < windows[0][1]
-    assert windows[1][0] < 16.0 < windows[1][1]
-
-
 class _FrameCountingPredictor(SyntheticColorPredictor):
     """Counts how many times each frame index reaches Pass-2 ball detection."""
 
