@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxext6 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /uvx /usr/local/bin/
 
 WORKDIR /app
 
@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     if [ "$GPU" = "true" ]; then \
         uv sync --frozen --no-dev --no-install-project --extra tensorrt; \
     else \
-        uv sync --frozen --no-dev --no-install-project; \
+        uv sync --frozen --no-dev --no-install-project --extra cpu; \
     fi
 
 # Copy application source and install project package
@@ -40,7 +40,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     if [ "$GPU" = "true" ]; then \
         uv sync --frozen --no-dev --extra tensorrt; \
     else \
-        uv sync --frozen --no-dev; \
+        uv sync --frozen --no-dev --extra cpu; \
     fi
 
 # Create non-root runtime user and writable mount points
@@ -57,8 +57,10 @@ ENV HAIQ_GPU_BUILD=true \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility
 
+# hadolint ignore=DL3006
 FROM runtime-${GPU} AS final
 
+# hadolint ignore=DL3064
 ENV HOME=/tmp \
     YOLO_CONFIG_DIR=/tmp/ultralytics \
     HAIQ_HOST=0.0.0.0 \
@@ -73,6 +75,6 @@ USER appuser
 EXPOSE 8081
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"HAIQ_PORT\", os.environ.get(\"VBALL_PORT\", \"8081\"))}/static/styles.css', timeout=4)" || exit 1
+    CMD ["python", "-c", "import os, urllib.request; port = os.environ.get('HAIQ_PORT', os.environ.get('VBALL_PORT', '8081')); urllib.request.urlopen(f'http://127.0.0.1:{port}/static/styles.css', timeout=4)"]
 
 CMD ["haiq-lab"]
